@@ -1,0 +1,1 @@
+Osobní aplikace pro rozpočet.
