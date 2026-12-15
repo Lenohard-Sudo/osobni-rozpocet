@@ -26,21 +26,20 @@
         <select id="monthSelect" class="bg-slate-100 border-0 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500"></select>
       </div>
       <div class="flex items-center gap-1.5">
-        <span id="whoBadge" onclick="openSettings()" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 cursor-pointer">Já</span>
+        <span id="whoBadge" onclick="openSettings('conn')" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 cursor-pointer">Já</span>
         <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
         <button onclick="loadData()" class="p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 text-lg" title="Obnovit">🔄</button>
-        <button onclick="openSettings()" class="p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 text-lg" title="Nastavení">⚙️</button>
+        <button onclick="openSettings('conn')" class="p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 text-lg" title="Nastavení">⚙️</button>
       </div>
     </header>
 
     <div id="statusBanner" class="bg-indigo-50 text-indigo-700 text-xs px-4 py-2 flex items-center justify-between">
       <span id="connectionStatus">Ukázkový režim (Demo)</span>
-      <button onclick="openSettings()" class="font-bold underline">Připojit Google Sheet</button>
+      <button onclick="openSettings('conn')" class="font-bold underline">Připojit Google Sheet</button>
     </div>
 
     <!-- 1. PŘEHLED MĚSÍCE -->
     <main id="viewHome" class="p-4 space-y-4">
-      <!-- Hlavní karta zůstatku -->
       <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl p-5 shadow-lg shadow-indigo-200">
         <div class="flex justify-between items-start">
           <div>
@@ -54,9 +53,8 @@
           <div id="budgetProgress" class="bg-emerald-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
         </div>
 
-        <!-- Volné peníze & denní limit -->
         <div id="smartAdviceBox" class="mt-3 bg-white/10 rounded-2xl px-3 py-2 text-xs text-indigo-50 flex justify-between items-center">
-          <span id="freeAfterFixedText">Volné po fixech: 0 Kč</span>
+          <span id="freeAfterFixedText">Volné k utrácení: 0 Kč</span>
           <span id="dailyLimitText" class="font-bold">0 Kč / den</span>
         </div>
 
@@ -76,28 +74,33 @@
         </div>
       </div>
 
-      <!-- Kdo vydělal & Kdo platil -->
+      <!-- Kdo vydělal & Kdo platil (bez Společně) -->
       <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm">
         <h2 class="text-xs font-bold text-slate-400 uppercase mb-3">Rozdělení: Já vs. Přítelkyně</h2>
         <div class="grid grid-cols-2 gap-3 text-xs">
-          <div class="bg-slate-50 rounded-2xl p-3">
+          <div class="bg-slate-50 rounded-2xl p-3 space-y-1">
             <p class="font-bold text-slate-700 mb-1">💵 Příjmy</p>
             <div class="flex justify-between"><span>Já:</span><span id="incJa" class="font-bold text-emerald-600">0 Kč</span></div>
             <div class="flex justify-between"><span>Přítelkyně:</span><span id="incPr" class="font-bold text-emerald-600">0 Kč</span></div>
           </div>
-          <div class="bg-slate-50 rounded-2xl p-3">
-            <p class="font-bold text-slate-700 mb-1">💳 Platby</p>
+          <div class="bg-slate-50 rounded-2xl p-3 space-y-1">
+            <p class="font-bold text-slate-700 mb-1">💳 Výdaje</p>
             <div class="flex justify-between"><span>Já:</span><span id="expJa" class="font-bold text-slate-800">0 Kč</span></div>
             <div class="flex justify-between"><span>Přítelkyně:</span><span id="expPr" class="font-bold text-slate-800">0 Kč</span></div>
-            <div class="flex justify-between"><span>Společně:</span><span id="expSp" class="font-bold text-slate-800">0 Kč</span></div>
           </div>
         </div>
       </div>
 
       <!-- Rychlé šablony na 1 klik -->
-      <div id="quickTemplatesHome" class="flex gap-2 overflow-x-auto pb-1"></div>
+      <div>
+        <div class="flex justify-between items-center mb-1.5 px-1">
+          <span class="text-xs font-bold text-slate-400 uppercase">Pravidelné na 1 klik</span>
+          <button onclick="openSettings('tpls')" class="text-xs font-bold text-indigo-600">Upravit</button>
+        </div>
+        <div id="quickTemplatesHome" class="flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
 
-      <!-- Kategorie s limity (semafor) -->
+      <!-- Kategorie s limity -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
         <div class="flex justify-between items-center mb-4">
           <h2 class="text-base font-bold text-slate-800">Kategorie & Limity</h2>
@@ -126,10 +129,8 @@
         <button type="button" onclick="cancelEdit()" class="text-xs font-bold text-amber-700 underline">Zrušit</button>
       </div>
 
-      <!-- Šablony nahoře -->
       <div id="quickTemplatesAdd" class="flex gap-2 overflow-x-auto pb-3"></div>
 
-      <!-- Typ transakce -->
       <div class="bg-slate-200 p-1 rounded-2xl grid grid-cols-3 mb-4">
         <button type="button" id="typeExpBtn" onclick="setTxType('Výdaj')" class="py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm">➖ Výdaj</button>
         <button type="button" id="typeIncBtn" onclick="setTxType('Výdělek')" class="py-2 rounded-xl text-xs font-bold text-slate-600">➕ Výdělek</button>
@@ -137,7 +138,6 @@
       </div>
 
       <form id="txForm" onsubmit="submitTx(event)" class="space-y-4">
-        <!-- Částka -->
         <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm">
           <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Částka (Kč)</label>
           <input type="number" id="txAmount" inputmode="numeric" min="1" step="1" placeholder="0" required class="w-full text-3xl font-extrabold text-slate-900 focus:outline-none placeholder:text-slate-300" />
@@ -149,13 +149,12 @@
           </div>
         </div>
 
-        <!-- Kdo -->
+        <!-- Kdo (jen Já nebo Přítelkyně) -->
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5 px-1">Kdo platil / vydělal</label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="setTxWho('Já')" id="whoJaBtn" class="py-2.5 rounded-2xl text-sm font-bold border">🙋‍♂️ Já</button>
             <button type="button" onclick="setTxWho('Přítelkyně')" id="whoPrBtn" class="py-2.5 rounded-2xl text-sm font-bold border">🙋‍♀️ Přítelkyně</button>
-            <button type="button" onclick="setTxWho('Společně')" id="whoSpBtn" class="py-2.5 rounded-2xl text-sm font-bold border">👫 Společně</button>
           </div>
         </div>
 
@@ -190,7 +189,7 @@
       <div id="formFeedback" class="mt-4 p-3 rounded-2xl text-sm font-medium text-center hidden"></div>
     </main>
 
-    <!-- 3. HISTORIE (vyhledávání + úpravy) -->
+    <!-- 3. HISTORIE -->
     <main id="viewHistory" class="p-4 hidden space-y-3">
       <input type="search" id="histSearch" oninput="renderHistory()" placeholder="🔍 Hledat v poznámkách nebo kategoriích..." class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
 
@@ -263,7 +262,7 @@
     </nav>
   </div>
 
-  <!-- MODAL NASTAVENÍ (Připojení + Identita + Kategorie měsíce + Cíle) -->
+  <!-- MODAL NASTAVENÍ -->
   <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center z-50">
     <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-xl max-h-[88vh] overflow-y-auto safe-pb">
       <div class="flex justify-between items-center mb-4">
@@ -271,17 +270,18 @@
         <button onclick="closeSettings()" class="text-slate-400 text-xl font-bold px-2">✕</button>
       </div>
 
-      <!-- Záložky uvnitř nastavení -->
-      <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-3 mb-4 text-xs font-bold">
+      <!-- 4 záložky nastavení -->
+      <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-4 mb-4 text-[11px] font-bold">
         <button onclick="switchSettingsTab('conn')" id="stConnBtn" class="py-2 rounded-xl bg-white shadow-sm">Připojení</button>
         <button onclick="switchSettingsTab('cats')" id="stCatsBtn" class="py-2 rounded-xl text-slate-600">Kategorie</button>
+        <button onclick="switchSettingsTab('tpls')" id="stTplsBtn" class="py-2 rounded-xl text-slate-600">Pravidelné</button>
         <button onclick="switchSettingsTab('goals')" id="stGoalsBtn" class="py-2 rounded-xl text-slate-600">Cíle</button>
       </div>
 
-      <!-- Tab 1: Připojení a Identita -->
+      <!-- Tab 1: Připojení -->
       <div id="stConnTab" class="space-y-4">
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1.5">Kdo používá tento telefon? (výchozí autor)</label>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">Kdo používá tento telefon?</label>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="setMyPersona('Já')" id="pJaBtn" class="py-2.5 rounded-xl text-sm font-bold border">🙋‍♂️ Já</button>
             <button type="button" onclick="setMyPersona('Přítelkyně')" id="pPrBtn" class="py-2.5 rounded-xl text-sm font-bold border">🙋‍♀️ Přítelkyně</button>
@@ -301,9 +301,9 @@
         </div>
       </div>
 
-      <!-- Tab 2: Kategorie pro vybraný měsíc -->
+      <!-- Tab 2: Kategorie -->
       <div id="stCatsTab" class="hidden space-y-4">
-        <p class="text-xs text-slate-500">Správa kategorií pro měsíc <strong id="catsModalMonth"></strong>:</p>
+        <p class="text-xs text-slate-500">Kategorie pro měsíc <strong id="catsModalMonth"></strong>:</p>
         <div id="modalCatsList" class="space-y-2 max-h-52 overflow-y-auto"></div>
 
         <form onsubmit="addCategoryFromModal(event)" class="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 border border-slate-200">
@@ -324,7 +324,45 @@
         </form>
       </div>
 
-      <!-- Tab 3: Spořicí cíle -->
+      <!-- Tab 3: Pravidelné platby / Výplata (Šablony) -->
+      <div id="stTplsTab" class="hidden space-y-4">
+        <p class="text-xs text-slate-500">Rychlá tlačítka a automatické měsíční zápisy (výplata, nájem...):</p>
+        <div id="modalTplsList" class="space-y-2 max-h-52 overflow-y-auto"></div>
+
+        <form onsubmit="saveTemplateFromModal(event)" class="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 border border-slate-200">
+          <div class="flex justify-between items-center">
+            <p id="tplFormTitle" class="text-xs font-bold text-slate-700">+ Přidat pravidelnou položku</p>
+            <button type="button" id="tplCancelEditBtn" onclick="resetTplForm()" class="hidden text-xs font-bold text-slate-500 underline">Zrušit úpravu</button>
+          </div>
+          <input type="text" id="tplTitle" placeholder="Název tlačítka (např. Výplata, Nájem, Paušál)" required class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="tplType" onchange="populateTplCategories()" class="bg-white border border-slate-300 rounded-xl px-2 py-2 text-sm font-semibold">
+              <option value="Výdaj">Výdaj</option>
+              <option value="Výdělek">Výdělek</option>
+              <option value="Spoření">Spoření</option>
+            </select>
+            <select id="tplCategory" class="bg-white border border-slate-300 rounded-xl px-2 py-2 text-sm font-semibold"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" id="tplAmount" inputmode="numeric" placeholder="Částka (Kč)" required class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+            <select id="tplWho" class="bg-white border border-slate-300 rounded-xl px-2 py-2 text-sm font-semibold">
+              <option value="Já">🙋‍♂️ Já</option>
+              <option value="Přítelkyně">🙋‍♀️ Přítelkyně</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" id="tplDay" inputmode="numeric" min="1" max="31" placeholder="Den v měsíci (1–31)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+            <input type="text" id="tplNote" placeholder="Poznámka" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-700 font-medium">
+            <input type="checkbox" id="tplAuto" class="rounded" />
+            Automaticky zapsat každý měsíc v tento den
+          </label>
+          <button type="submit" id="tplSubmitBtn" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-bold">Uložit šablonu</button>
+        </form>
+      </div>
+
+      <!-- Tab 4: Spořicí cíle -->
       <div id="stGoalsTab" class="hidden space-y-4">
         <div id="modalGoalsList" class="space-y-2"></div>
         <form onsubmit="addGoalFromModal(event)" class="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 border border-slate-200">
@@ -358,6 +396,7 @@
     let txWho = localStorage.getItem('budget_persona') || "Já";
     let txCategory = "";
     let editingId = null;
+    let editingTplTitle = null;
     let histFilter = "all";
     let catChart = null;
     let yrChart = null;
@@ -373,22 +412,21 @@
           { id: "d1", date: "2027-01-10", month: "2027-01", type: "Výdělek", category: "Výplata", amount: 30000, who: "Já", note: "Stálý příjem" },
           { id: "d2", date: "2027-01-05", month: "2027-01", type: "Výdělek", category: "Směna", amount: 6500, who: "Přítelkyně", note: "1. Směna" },
           { id: "d3", date: "2027-01-12", month: "2027-01", type: "Výdělek", category: "Směna", amount: 7200, who: "Přítelkyně", note: "2. Směna" },
-          { id: "d4", date: "2027-01-02", month: "2027-01", type: "Výdaj", category: "Nájem", amount: 12000, who: "Společně", note: "Nájem leden" },
+          { id: "d4", date: "2027-01-02", month: "2027-01", type: "Výdaj", category: "Nájem", amount: 12000, who: "Já", note: "Nájem leden" },
           { id: "d5", date: "2027-01-08", month: "2027-01", type: "Výdaj", category: "Jídlo", amount: 2450, who: "Já", note: "Rohlik + Lidl" },
           { id: "d6", date: "2027-01-11", month: "2027-01", type: "Výdaj", category: "Kočky", amount: 1100, who: "Přítelkyně", note: "Granule + stelivo" },
-          { id: "d7", date: "2027-01-12", month: "2027-01", type: "Spoření", category: "Finanční rezerva", amount: 5000, who: "Společně", note: "Měsíční odklad" }
+          { id: "d7", date: "2027-01-12", month: "2027-01", type: "Spoření", category: "Finanční rezerva", amount: 5000, who: "Já", note: "Měsíční odklad" }
         ],
         categories: cats,
         goals: [{ name: "Finanční rezerva", target: 100000, initial: 15000 }],
         templates: [
-          { title: "Stálý příjem (Já)", type: "Výdělek", category: "Výplata", amount: 30000, who: "Já", day: 10, note: "Měsíční výplata" },
-          { title: "Směna (Přítelkyně)", type: "Výdělek", category: "Směna", amount: 5000, who: "Přítelkyně", day: null, note: "Směna" },
-          { title: "Nájem", type: "Výdaj", category: "Nájem", amount: 12000, who: "Společně", day: 1, note: "Měsíční nájem" }
+          { title: "Výplata (Já)", type: "Výdělek", category: "Výplata", amount: 30000, who: "Já", day: 10, note: "Stálý měsíční příjem", auto: true },
+          { title: "Směna (Přítelkyně)", type: "Výdělek", category: "Směna", amount: 5000, who: "Přítelkyně", day: null, note: "Směna", auto: false },
+          { title: "Nájem", type: "Výdaj", category: "Nájem", amount: 12000, who: "Já", day: 1, note: "Měsíční nájem", auto: true }
         ]
       };
     }
 
-    // Init
     (function init() {
       const sel = document.getElementById('monthSelect');
       sel.innerHTML = MONTHS_2027.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
@@ -460,7 +498,6 @@
     async function apiPost(payload) {
       const { url, pin } = getConfig();
       if (!url) {
-        // Demo simulace v paměti
         if (payload.action === 'addTransaction') {
           db.transactions.push({ ...payload, id: 'demo_' + Date.now(), month: payload.date.slice(0, 7), amount: Number(payload.amount) });
         } else if (payload.action === 'updateTransaction') {
@@ -487,6 +524,13 @@
         } else if (payload.action === 'updateCategoryLimit') {
           const cat = db.categories.find(c => c.month === payload.month && c.name === payload.name);
           if (cat) cat.limit = Number(payload.limit) || 0;
+        } else if (payload.action === 'addTemplate') {
+          db.templates.push({ ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null });
+        } else if (payload.action === 'updateTemplate') {
+          const idx = db.templates.findIndex(t => t.title === payload.oldTitle);
+          if (idx !== -1) db.templates[idx] = { ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null };
+        } else if (payload.action === 'deleteTemplate') {
+          db.templates = db.templates.filter(t => t.title !== payload.title);
         } else if (payload.action === 'addGoal') {
           db.goals.push({ name: payload.name, target: Number(payload.target), initial: Number(payload.initial) || 0 });
         } else if (payload.action === 'deleteGoal') {
@@ -511,6 +555,7 @@
       renderYear();
       if (!document.getElementById('settingsModal').classList.contains('hidden')) {
         renderModalCats();
+        renderModalTpls();
         renderModalGoals();
       }
     }
@@ -534,7 +579,6 @@
       prog.style.width = `${pct}%`;
       prog.className = `h-full rounded-full transition-all duration-500 ${pct > 90 ? 'bg-rose-400' : 'bg-emerald-400'}`;
 
-      // Chytrá rada: neuhrazený nájem / fixní platby & denní limit
       const rentTpl = db.templates.find(t => t.type === 'Výdaj' && t.category.toLowerCase().includes('nájem'));
       const rentPaid = sum(mTx.filter(t => t.type === 'Výdaj' && t.category.toLowerCase().includes('nájem')));
       const unpaidRent = rentTpl && rentPaid < rentTpl.amount ? (rentTpl.amount - rentPaid) : 0;
@@ -552,14 +596,11 @@
         : `Volné k utrácení: ${fmt(freeAfterFixed)}`;
       document.getElementById('dailyLimitText').textContent = `${fmt(dailyLimit)} / den`;
 
-      // Já vs Přítelkyně
       document.getElementById('incJa').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdělek' && t.who === 'Já')));
       document.getElementById('incPr').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdělek' && t.who === 'Přítelkyně')));
       document.getElementById('expJa').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Já')));
       document.getElementById('expPr').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Přítelkyně')));
-      document.getElementById('expSp').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Společně')));
 
-      // Kategorie s limity
       const monthCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj');
       const extraCatsInTx = [...new Set(mTx.filter(t => t.type === 'Výdaj').map(t => t.category))]
         .filter(name => !monthCats.some(c => c.name === name))
@@ -589,7 +630,6 @@
           </div>`;
       }).join('') : `<p class="text-xs text-slate-400">Žádné kategorie pro tento měsíc.</p>`;
 
-      // Koláčový graf
       const ctx = document.getElementById('categoryChart').getContext('2d');
       if (catChart) catChart.destroy();
       catChart = new Chart(ctx, {
@@ -601,7 +641,6 @@
         options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } }
       });
 
-      // Spořicí cíle
       document.getElementById('goalsList').innerHTML = db.goals.length ? db.goals.map(g => {
         const savedAllTime = g.initial + sum(db.transactions.filter(t => t.type === 'Spoření' && t.category === g.name));
         const gp = g.target > 0 ? Math.min(100, Math.round((savedAllTime / g.target) * 100)) : 0;
@@ -621,10 +660,10 @@
     function renderTemplates() {
       const html = db.templates.map((t, i) => `
         <button type="button" onclick="applyTemplate(${i})" class="shrink-0 bg-white border border-slate-200 active:scale-95 transition rounded-2xl px-3.5 py-2 text-left shadow-sm">
-          <p class="text-xs font-bold text-slate-800">⚡ ${t.title}</p>
-          <p class="text-[11px] font-semibold ${t.type === 'Výdělek' ? 'text-emerald-600' : 'text-indigo-600'}">${fmt(t.amount)}</p>
+          <p class="text-xs font-bold text-slate-800">${t.auto ? '🤖' : '⚡'} ${t.title}</p>
+          <p class="text-[11px] font-semibold ${t.type === 'Výdělek' ? 'text-emerald-600' : 'text-indigo-600'}">${fmt(t.amount)}${t.day ? ` • ${t.day}.` : ''}</p>
         </button>`).join('');
-      document.getElementById('quickTemplatesHome').innerHTML = html;
+      document.getElementById('quickTemplatesHome').innerHTML = html || `<span class="text-xs text-slate-400">Žádné šablony</span>`;
       document.getElementById('quickTemplatesAdd').innerHTML = html;
     }
 
@@ -633,13 +672,15 @@
       if (!t) return;
       switchView('add');
       setTxType(t.type);
-      setTxWho(t.who);
+      setTxWho(t.who === 'Přítelkyně' ? 'Přítelkyně' : 'Já');
       document.getElementById('txAmount').value = t.amount;
       document.getElementById('txNote').value = t.note || t.title;
       txCategory = t.category;
       if (t.day) {
-        const [yr, mo] = currentMonth.split('-');
-        document.getElementById('txDate').value = `${yr}-${mo}-${String(t.day).padStart(2, '0')}`;
+        const [yr, mo] = currentMonth.split('-').map(Number);
+        const maxD = new Date(yr, mo, 0).getDate();
+        const safeDay = Math.min(t.day, maxD);
+        document.getElementById('txDate').value = `${yr}-${String(mo).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
       } else {
         setDateOffset(0);
       }
@@ -655,27 +696,28 @@
     }
 
     function setTxWho(who) {
-      txWho = who;
+      txWho = who === 'Přítelkyně' ? 'Přítelkyně' : 'Já';
       const active = "bg-indigo-600 text-white border-indigo-600 shadow-sm";
       const idle = "bg-white text-slate-700 border-slate-200";
-      document.getElementById('whoJaBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Já' ? active : idle}`;
-      document.getElementById('whoPrBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Přítelkyně' ? active : idle}`;
-      document.getElementById('whoSpBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Společně' ? active : idle}`;
+      document.getElementById('whoJaBtn').className = `py-2.5 rounded-2xl text-sm font-bold border transition ${txWho === 'Já' ? active : idle}`;
+      document.getElementById('whoPrBtn').className = `py-2.5 rounded-2xl text-sm font-bold border transition ${txWho === 'Přítelkyně' ? active : idle}`;
+    }
+
+    function getCategoryListForType(type) {
+      if (type === 'Výdaj') {
+        return db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj').map(c => c.name);
+      }
+      if (type === 'Výdělek') {
+        return ['Směna', 'Výplata', 'Bonus / Jiné'];
+      }
+      const goalNames = db.goals.map(g => g.name);
+      const savCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Spoření').map(c => c.name);
+      return [...new Set([...goalNames, ...savCats])];
     }
 
     function renderAddFormCategories() {
-      let list = [];
-      if (txType === 'Výdaj') {
-        list = db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj').map(c => c.name);
-      } else if (txType === 'Výdělek') {
-        list = ['Směna', 'Výplata', 'Bonus / Jiné'];
-      } else {
-        const goalNames = db.goals.map(g => g.name);
-        const savCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Spoření').map(c => c.name);
-        list = [...new Set([...goalNames, ...savCats])];
-      }
+      const list = getCategoryListForType(txType);
       if (!list.includes(txCategory)) txCategory = list[0] || '';
-
       document.getElementById('txCategoryChips').innerHTML = list.map(cat => {
         const active = cat === txCategory;
         return `<button type="button" onclick="txCategory='${cat.replace(/'/g, "\\'")}'; renderAddFormCategories();" class="px-4 py-2 rounded-2xl text-sm font-bold transition ${active ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-700 border border-slate-200'}">${cat}</button>`;
@@ -690,9 +732,10 @@
     function setDateOffset(offset) {
       const d = new Date();
       d.setDate(d.getDate() + offset);
-      const [yr, mo] = currentMonth.split('-');
-      const day = String(d.getDate()).padStart(2, '0');
-      document.getElementById('txDate').value = `${yr}-${mo}-${day}`;
+      const [yr, mo] = currentMonth.split('-').map(Number);
+      const maxDays = new Date(yr, mo, 0).getDate();
+      const safeDay = Math.min(d.getDate(), maxDays);
+      document.getElementById('txDate').value = `${yr}-${String(mo).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
     }
 
     async function submitTx(e) {
@@ -777,19 +820,14 @@
     function renderHistory() {
       const q = document.getElementById('histSearch').value.toLowerCase().trim();
       let list = db.transactions.filter(t => t.month === currentMonth);
-
-      if (histFilter !== 'all') {
-        list = list.filter(t => t.type === histFilter || t.who === histFilter);
-      }
-      if (q) {
-        list = list.filter(t => t.category.toLowerCase().includes(q) || t.note.toLowerCase().includes(q) || t.who.toLowerCase().includes(q));
-      }
+      if (histFilter !== 'all') list = list.filter(t => t.type === histFilter || t.who === histFilter);
+      if (q) list = list.filter(t => t.category.toLowerCase().includes(q) || t.note.toLowerCase().includes(q) || t.who.toLowerCase().includes(q));
       list.sort((a, b) => b.date.localeCompare(a.date));
 
       document.getElementById('historyList').innerHTML = list.length ? list.map(t => {
         const color = t.type === 'Výdělek' ? 'text-emerald-600' : (t.type === 'Spoření' ? 'text-sky-600' : 'text-slate-900');
         const sign = t.type === 'Výdělek' ? '+' : (t.type === 'Spoření' ? '🎯 ' : '-');
-        const whoIcon = t.who === 'Já' ? '🙋‍♂️' : (t.who === 'Přítelkyně' ? '🙋‍♀️' : '👫');
+        const whoIcon = t.who === 'Přítelkyně' ? '🙋‍♀️' : '🙋‍♂️';
         return `
           <div onclick="startEdit('${t.id}')" class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm flex justify-between items-center active:scale-[0.99] transition cursor-pointer">
             <div class="min-w-0 pr-2">
@@ -797,7 +835,7 @@
                 <span class="text-sm font-bold text-slate-800 truncate">${t.category}</span>
                 <span class="text-xs">${whoIcon}</span>
               </div>
-              <p class="text-xs text-slate-500 truncate">${t.date.slice(8)}. ${Number(t.date.slice(5,7))}. ${t.note ? '• ' + t.note : ''}</p>
+              <p class="text-xs text-slate-500 truncate">${Number(t.date.slice(8))}. ${Number(t.date.slice(5,7))}. ${t.note ? '• ' + t.note : ''}</p>
             </div>
             <span class="text-sm font-extrabold ${color} shrink-0">${sign}${fmt(t.amount)}</span>
           </div>`;
@@ -841,7 +879,6 @@
         : `<p class="text-xs text-slate-400">Zatím žádná roční data.</p>`;
     }
 
-    // Navigace a Modaly
     function switchView(view) {
       ['Home', 'Add', 'History', 'Year'].forEach(v => {
         const active = v.toLowerCase() === view;
@@ -858,16 +895,19 @@
       document.getElementById('inputPin').value = c.pin;
       switchSettingsTab(tab);
       renderModalCats();
+      renderModalTpls();
+      populateTplCategories();
       renderModalGoals();
       document.getElementById('settingsModal').classList.replace('hidden', 'flex');
     }
     function closeSettings() { document.getElementById('settingsModal').classList.replace('flex', 'hidden'); }
 
     function switchSettingsTab(tab) {
-      ['conn', 'cats', 'goals'].forEach(t => {
+      ['conn', 'cats', 'tpls', 'goals'].forEach(t => {
         const active = t === tab;
-        document.getElementById('st' + t[0].toUpperCase() + t.slice(1) + 'Tab').classList.toggle('hidden', !active);
-        document.getElementById('st' + t[0].toUpperCase() + t.slice(1) + 'Btn').className = active ? "py-2 rounded-xl bg-white shadow-sm" : "py-2 rounded-xl text-slate-600";
+        const cap = t[0].toUpperCase() + t.slice(1);
+        document.getElementById('st' + cap + 'Tab').classList.toggle('hidden', !active);
+        document.getElementById('st' + cap + 'Btn').className = active ? "py-2 rounded-xl bg-white shadow-sm" : "py-2 rounded-xl text-slate-600";
       });
     }
 
@@ -885,6 +925,7 @@
       loadData();
     }
 
+    // Kategorie v modalu
     function renderModalCats() {
       const mObj = MONTHS_2027.find(m => m.id === currentMonth);
       document.getElementById('catsModalMonth').textContent = mObj ? mObj.label : currentMonth;
@@ -896,8 +937,8 @@
             <span class="text-slate-400 ml-1">(${c.type})</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <input type="number" value="${c.limit}" onchange="updateCatLimit('${c.name.replace(/'/g, "\\'")}', this.value)" class="w-20 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-semibold" title="Měsíční limit" />
-            <button onclick="deleteCat('${c.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-1.5 py-1" title="Smazat kategorii">🗑️</button>
+            <input type="number" value="${c.limit}" onchange="updateCatLimit('${c.name.replace(/'/g, "\\'")}', this.value)" class="w-20 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-semibold" />
+            <button onclick="deleteCat('${c.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-1.5 py-1">🗑️</button>
           </div>
         </div>`).join('');
     }
@@ -905,8 +946,7 @@
     async function addCategoryFromModal(e) {
       e.preventDefault();
       await apiPost({
-        action: 'addCategory',
-        month: currentMonth,
+        action: 'addCategory', month: currentMonth,
         name: document.getElementById('newCatName').value.trim(),
         type: document.getElementById('newCatType').value,
         limit: document.getElementById('newCatLimit').value,
@@ -915,27 +955,99 @@
       document.getElementById('newCatName').value = '';
       document.getElementById('newCatLimit').value = '';
     }
-
     async function updateCatLimit(name, limit) {
       await apiPost({ action: 'updateCategoryLimit', month: currentMonth, name, limit });
     }
-
     async function deleteCat(name) {
       const applyFuture = confirm(`Smazat kategorii "${name}" i ze všech následujících měsíců?\n\nOK = tento i další měsíce\nZrušit = jen tento měsíc`);
       await apiPost({ action: 'deleteCategory', month: currentMonth, name, applyFuture });
     }
 
+    // Pravidelné šablony v modalu
+    function populateTplCategories(selected) {
+      const type = document.getElementById('tplType').value;
+      const list = getCategoryListForType(type);
+      const sel = document.getElementById('tplCategory');
+      sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (selected && list.includes(selected)) sel.value = selected;
+    }
+
+    function renderModalTpls() {
+      document.getElementById('modalTplsList').innerHTML = db.templates.length ? db.templates.map((t, i) => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl text-xs gap-2">
+          <div class="min-w-0">
+            <p class="font-bold text-slate-800 truncate">${t.auto ? '🤖 ' : '⚡ '}${t.title}</p>
+            <p class="text-slate-500">${t.type} • ${fmt(t.amount)} • ${t.who}${t.day ? ` • ${t.day}. dne` : ''}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="editTemplate(${i})" class="px-2 py-1 text-indigo-600 font-bold" title="Upravit">✏️</button>
+            <button onclick="deleteTemplate('${t.title.replace(/'/g, "\\'")}')" class="px-1.5 py-1 text-rose-500 font-bold" title="Smazat">🗑️</button>
+          </div>
+        </div>`).join('') : `<p class="text-xs text-slate-400">Žádné uložené šablony.</p>`;
+    }
+
+    function editTemplate(idx) {
+      const t = db.templates[idx];
+      if (!t) return;
+      editingTplTitle = t.title;
+      document.getElementById('tplFormTitle').textContent = `✏️ Upravit: ${t.title}`;
+      document.getElementById('tplCancelEditBtn').classList.remove('hidden');
+      document.getElementById('tplSubmitBtn').textContent = "Uložit změny šablony";
+      document.getElementById('tplTitle').value = t.title;
+      document.getElementById('tplType').value = t.type;
+      populateTplCategories(t.category);
+      document.getElementById('tplAmount').value = t.amount;
+      document.getElementById('tplWho').value = t.who === 'Přítelkyně' ? 'Přítelkyně' : 'Já';
+      document.getElementById('tplDay').value = t.day || '';
+      document.getElementById('tplNote').value = t.note || '';
+      document.getElementById('tplAuto').checked = !!t.auto;
+    }
+
+    function resetTplForm() {
+      editingTplTitle = null;
+      document.getElementById('tplFormTitle').textContent = "+ Přidat pravidelnou položku";
+      document.getElementById('tplCancelEditBtn').classList.add('hidden');
+      document.getElementById('tplSubmitBtn').textContent = "Uložit šablonu";
+      document.getElementById('tplTitle').value = '';
+      document.getElementById('tplAmount').value = '';
+      document.getElementById('tplDay').value = '';
+      document.getElementById('tplNote').value = '';
+      document.getElementById('tplAuto').checked = false;
+      populateTplCategories();
+    }
+
+    async function saveTemplateFromModal(e) {
+      e.preventDefault();
+      const payload = {
+        action: editingTplTitle ? 'updateTemplate' : 'addTemplate',
+        oldTitle: editingTplTitle,
+        title: document.getElementById('tplTitle').value.trim(),
+        type: document.getElementById('tplType').value,
+        category: document.getElementById('tplCategory').value,
+        amount: document.getElementById('tplAmount').value,
+        who: document.getElementById('tplWho').value,
+        day: document.getElementById('tplDay').value,
+        note: document.getElementById('tplNote').value.trim(),
+        auto: document.getElementById('tplAuto').checked
+      };
+      await apiPost(payload);
+      resetTplForm();
+    }
+
+    async function deleteTemplate(title) {
+      if (confirm(`Smazat šablonu "${title}"?`)) {
+        await apiPost({ action: 'deleteTemplate', title });
+      }
+    }
+
+    // Cíle v modalu
     function renderModalGoals() {
       document.getElementById('modalGoalsList').innerHTML = db.goals.map(g => `
         <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl text-xs">
-          <div>
-            <span class="font-bold text-slate-800">${g.name}</span>
-            <span class="text-slate-500 ml-1">(Cíl: ${fmt(g.target)})</span>
-          </div>
+          <div><span class="font-bold text-slate-800">${g.name}</span> <span class="text-slate-500">(Cíl: ${fmt(g.target)})</span></div>
           <button onclick="deleteGoal('${g.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-2">🗑️</button>
         </div>`).join('');
     }
-
     async function addGoalFromModal(e) {
       e.preventDefault();
       await apiPost({
@@ -948,11 +1060,8 @@
       document.getElementById('newGoalTarget').value = '';
       document.getElementById('newGoalInitial').value = '';
     }
-
     async function deleteGoal(name) {
-      if (confirm(`Smazat cíl "${name}"?`)) {
-        await apiPost({ action: 'deleteGoal', name });
-      }
+      if (confirm(`Smazat cíl "${name}"?`)) await apiPost({ action: 'deleteGoal', name });
     }
   </script>
 </body>
