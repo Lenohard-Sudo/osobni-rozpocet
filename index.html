@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Náš Rozpočet 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .safe-pb { padding-bottom: env(safe-area-inset-bottom, 12px); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans pb-24">
+
+  <div class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-sm relative">
+
+    <!-- Horní lišta -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xl">💰</span>
+        <select id="monthSelect" class="bg-slate-100 border-0 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500"></select>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span id="whoBadge" onclick="openSettings()" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 cursor-pointer">Já</span>
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <button onclick="loadData()" class="p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 text-lg" title="Obnovit">🔄</button>
+        <button onclick="openSettings()" class="p-1.5 rounded-xl hover:bg-slate-100 active:scale-95 text-lg" title="Nastavení">⚙️</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="bg-indigo-50 text-indigo-700 text-xs px-4 py-2 flex items-center justify-between">
+      <span id="connectionStatus">Ukázkový režim (Demo)</span>
+      <button onclick="openSettings()" class="font-bold underline">Připojit Google Sheet</button>
+    </div>
+
+    <!-- 1. PŘEHLED MĚSÍCE -->
+    <main id="viewHome" class="p-4 space-y-4">
+      <!-- Hlavní karta zůstatku -->
+      <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl p-5 shadow-lg shadow-indigo-200">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Aktuální zůstatek</p>
+            <p id="kpiRemaining" class="text-3xl font-extrabold mt-0.5 tracking-tight">0 Kč</p>
+          </div>
+          <span id="budgetPercentBadge" class="bg-white/20 text-white text-xs font-bold px-2.5 py-1 rounded-full">0 %</span>
+        </div>
+
+        <div class="w-full bg-black/20 h-2.5 rounded-full mt-3.5 overflow-hidden">
+          <div id="budgetProgress" class="bg-emerald-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Volné peníze & denní limit -->
+        <div id="smartAdviceBox" class="mt-3 bg-white/10 rounded-2xl px-3 py-2 text-xs text-indigo-50 flex justify-between items-center">
+          <span id="freeAfterFixedText">Volné po fixech: 0 Kč</span>
+          <span id="dailyLimitText" class="font-bold">0 Kč / den</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/15">
+          <div>
+            <p class="text-indigo-200 text-[10px] uppercase">Příjmy</p>
+            <p id="kpiIncome" class="text-sm font-bold">0 Kč</p>
+          </div>
+          <div>
+            <p class="text-indigo-200 text-[10px] uppercase">Výdaje</p>
+            <p id="kpiExpenses" class="text-sm font-bold">0 Kč</p>
+          </div>
+          <div>
+            <p class="text-indigo-200 text-[10px] uppercase">Spoření</p>
+            <p id="kpiSavings" class="text-sm font-bold">0 Kč</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kdo vydělal & Kdo platil -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm">
+        <h2 class="text-xs font-bold text-slate-400 uppercase mb-3">Rozdělení: Já vs. Přítelkyně</h2>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="bg-slate-50 rounded-2xl p-3">
+            <p class="font-bold text-slate-700 mb-1">💵 Příjmy</p>
+            <div class="flex justify-between"><span>Já:</span><span id="incJa" class="font-bold text-emerald-600">0 Kč</span></div>
+            <div class="flex justify-between"><span>Přítelkyně:</span><span id="incPr" class="font-bold text-emerald-600">0 Kč</span></div>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-3">
+            <p class="font-bold text-slate-700 mb-1">💳 Platby</p>
+            <div class="flex justify-between"><span>Já:</span><span id="expJa" class="font-bold text-slate-800">0 Kč</span></div>
+            <div class="flex justify-between"><span>Přítelkyně:</span><span id="expPr" class="font-bold text-slate-800">0 Kč</span></div>
+            <div class="flex justify-between"><span>Společně:</span><span id="expSp" class="font-bold text-slate-800">0 Kč</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rychlé šablony na 1 klik -->
+      <div id="quickTemplatesHome" class="flex gap-2 overflow-x-auto pb-1"></div>
+
+      <!-- Kategorie s limity (semafor) -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-base font-bold text-slate-800">Kategorie & Limity</h2>
+          <button onclick="openSettings('cats')" class="text-xs font-bold text-indigo-600">Upravit</button>
+        </div>
+        <div id="categoryBars" class="space-y-3.5 mb-5"></div>
+        <div class="h-44 relative">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Spořicí cíle -->
+      <div id="goalsSection" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-base font-bold text-slate-800">🎯 Spořicí cíle</h2>
+          <button onclick="openSettings('goals')" class="text-xs font-bold text-indigo-600">Spravovat</button>
+        </div>
+        <div id="goalsList" class="space-y-3"></div>
+      </div>
+    </main>
+
+    <!-- 2. RYCHLÝ ZÁPIS / EDITACE -->
+    <main id="viewAdd" class="p-4 hidden">
+      <div id="editBanner" class="hidden mb-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 flex justify-between items-center">
+        <span class="text-xs font-bold text-amber-800">✏️ Upravujete existující záznam</span>
+        <button type="button" onclick="cancelEdit()" class="text-xs font-bold text-amber-700 underline">Zrušit</button>
+      </div>
+
+      <!-- Šablony nahoře -->
+      <div id="quickTemplatesAdd" class="flex gap-2 overflow-x-auto pb-3"></div>
+
+      <!-- Typ transakce -->
+      <div class="bg-slate-200 p-1 rounded-2xl grid grid-cols-3 mb-4">
+        <button type="button" id="typeExpBtn" onclick="setTxType('Výdaj')" class="py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm">➖ Výdaj</button>
+        <button type="button" id="typeIncBtn" onclick="setTxType('Výdělek')" class="py-2 rounded-xl text-xs font-bold text-slate-600">➕ Výdělek</button>
+        <button type="button" id="typeSavBtn" onclick="setTxType('Spoření')" class="py-2 rounded-xl text-xs font-bold text-slate-600">🎯 Spoření</button>
+      </div>
+
+      <form id="txForm" onsubmit="submitTx(event)" class="space-y-4">
+        <!-- Částka -->
+        <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Částka (Kč)</label>
+          <input type="number" id="txAmount" inputmode="numeric" min="1" step="1" placeholder="0" required class="w-full text-3xl font-extrabold text-slate-900 focus:outline-none placeholder:text-slate-300" />
+          <div class="flex gap-2 mt-3">
+            <button type="button" onclick="addQuickAmount(100)" class="flex-1 bg-slate-100 active:bg-slate-200 py-1.5 rounded-xl text-xs font-bold">+100</button>
+            <button type="button" onclick="addQuickAmount(500)" class="flex-1 bg-slate-100 active:bg-slate-200 py-1.5 rounded-xl text-xs font-bold">+500</button>
+            <button type="button" onclick="addQuickAmount(1000)" class="flex-1 bg-slate-100 active:bg-slate-200 py-1.5 rounded-xl text-xs font-bold">+1 000</button>
+            <button type="button" onclick="addQuickAmount(5000)" class="flex-1 bg-slate-100 active:bg-slate-200 py-1.5 rounded-xl text-xs font-bold">+5 000</button>
+          </div>
+        </div>
+
+        <!-- Kdo -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5 px-1">Kdo platil / vydělal</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="setTxWho('Já')" id="whoJaBtn" class="py-2.5 rounded-2xl text-sm font-bold border">🙋‍♂️ Já</button>
+            <button type="button" onclick="setTxWho('Přítelkyně')" id="whoPrBtn" class="py-2.5 rounded-2xl text-sm font-bold border">🙋‍♀️ Přítelkyně</button>
+            <button type="button" onclick="setTxWho('Společně')" id="whoSpBtn" class="py-2.5 rounded-2xl text-sm font-bold border">👫 Společně</button>
+          </div>
+        </div>
+
+        <!-- Kategorie -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5 px-1">
+            <label class="text-xs font-semibold text-slate-500 uppercase">Kategorie</label>
+            <button type="button" onclick="openSettings('cats')" class="text-xs font-bold text-indigo-600">+ Přidat / Smazat</button>
+          </div>
+          <div id="txCategoryChips" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Datum a Poznámka -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-slate-700">Datum</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="setDateOffset(0)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">Dnes</button>
+              <button type="button" onclick="setDateOffset(-1)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">Včera</button>
+              <input type="date" id="txDate" required class="border border-slate-300 rounded-xl px-2 py-1 text-sm font-semibold" />
+            </div>
+          </div>
+          <div>
+            <input type="text" id="txNote" placeholder="Poznámka (např. Lidl, Servis auta, Odpolední směna...)" class="w-full border-t border-slate-100 pt-2.5 text-base focus:outline-none placeholder:text-slate-400" />
+          </div>
+        </div>
+
+        <button type="submit" id="txSubmitBtn" class="w-full bg-indigo-600 active:bg-indigo-700 text-white font-bold py-4 rounded-2xl text-base shadow-lg shadow-indigo-200 transition">Uložit záznam</button>
+        <button type="button" id="txDeleteBtn" onclick="deleteCurrentEdit()" class="hidden w-full bg-rose-50 text-rose-600 font-bold py-3.5 rounded-2xl text-sm">🗑️ Smazat tento záznam</button>
+      </form>
+
+      <div id="formFeedback" class="mt-4 p-3 rounded-2xl text-sm font-medium text-center hidden"></div>
+    </main>
+
+    <!-- 3. HISTORIE (vyhledávání + úpravy) -->
+    <main id="viewHistory" class="p-4 hidden space-y-3">
+      <input type="search" id="histSearch" oninput="renderHistory()" placeholder="🔍 Hledat v poznámkách nebo kategoriích..." class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+      <div class="flex gap-1.5 overflow-x-auto pb-1">
+        <button onclick="setHistFilter('all')" id="hfAll" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white shrink-0">Vše</button>
+        <button onclick="setHistFilter('Výdaj')" id="hfExp" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">Výdaje</button>
+        <button onclick="setHistFilter('Výdělek')" id="hfInc" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">Výdělky</button>
+        <button onclick="setHistFilter('Spoření')" id="hfSav" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">Spoření</button>
+        <button onclick="setHistFilter('Já')" id="hfJa" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">🙋‍♂️ Já</button>
+        <button onclick="setHistFilter('Přítelkyně')" id="hfPr" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">🙋‍♀️ Přítelkyně</button>
+      </div>
+
+      <p class="text-[11px] text-slate-400 px-1">Ťuknutím na položku ji můžete upravit nebo smazat.</p>
+      <div id="historyList" class="space-y-2.5"></div>
+    </main>
+
+    <!-- 4. ROČNÍ PŘEHLED 2027 -->
+    <main id="viewYear" class="p-4 hidden space-y-4">
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Roční bilance 2027</h2>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="bg-emerald-50 p-3 rounded-2xl">
+            <p class="text-emerald-700">Příjmy za rok</p>
+            <p id="yrIncome" class="text-lg font-extrabold text-emerald-800 mt-0.5">0 Kč</p>
+          </div>
+          <div class="bg-amber-50 p-3 rounded-2xl">
+            <p class="text-amber-700">Výdaje za rok</p>
+            <p id="yrExpenses" class="text-lg font-extrabold text-amber-800 mt-0.5">0 Kč</p>
+          </div>
+          <div class="bg-sky-50 p-3 rounded-2xl">
+            <p class="text-sky-700">Odloženo na spoření</p>
+            <p id="yrSavings" class="text-lg font-extrabold text-sky-800 mt-0.5">0 Kč</p>
+          </div>
+          <div class="bg-indigo-50 p-3 rounded-2xl">
+            <p class="text-indigo-700">Čistý zůstatek</p>
+            <p id="yrBalance" class="text-lg font-extrabold text-indigo-800 mt-0.5">0 Kč</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Příjmy vs. Výdaje po měsících</h2>
+        <div class="h-56 relative">
+          <canvas id="yearChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Roční útrata podle kategorií</h2>
+        <div id="yearCategoryList" class="space-y-2 text-sm"></div>
+      </div>
+    </main>
+
+    <!-- Spodní navigace -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40">
+      <div class="max-w-lg mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-4 safe-pb">
+        <button onclick="switchView('home')" id="navHome" class="py-2.5 flex flex-col items-center gap-0.5 text-indigo-600">
+          <span class="text-lg">📊</span><span class="text-[10px] font-bold">Přehled</span>
+        </button>
+        <button onclick="switchView('add')" id="navAdd" class="py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+          <span class="text-lg">➕</span><span class="text-[10px] font-bold">Zapsat</span>
+        </button>
+        <button onclick="switchView('history')" id="navHistory" class="py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+          <span class="text-lg">🧾</span><span class="text-[10px] font-bold">Historie</span>
+        </button>
+        <button onclick="switchView('year')" id="navYear" class="py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+          <span class="text-lg">📈</span><span class="text-[10px] font-bold">Rok</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL NASTAVENÍ (Připojení + Identita + Kategorie měsíce + Cíle) -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center z-50">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-xl max-h-[88vh] overflow-y-auto safe-pb">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">⚙️ Nastavení</h2>
+        <button onclick="closeSettings()" class="text-slate-400 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <!-- Záložky uvnitř nastavení -->
+      <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-3 mb-4 text-xs font-bold">
+        <button onclick="switchSettingsTab('conn')" id="stConnBtn" class="py-2 rounded-xl bg-white shadow-sm">Připojení</button>
+        <button onclick="switchSettingsTab('cats')" id="stCatsBtn" class="py-2 rounded-xl text-slate-600">Kategorie</button>
+        <button onclick="switchSettingsTab('goals')" id="stGoalsBtn" class="py-2 rounded-xl text-slate-600">Cíle</button>
+      </div>
+
+      <!-- Tab 1: Připojení a Identita -->
+      <div id="stConnTab" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">Kdo používá tento telefon? (výchozí autor)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="setMyPersona('Já')" id="pJaBtn" class="py-2.5 rounded-xl text-sm font-bold border">🙋‍♂️ Já</button>
+            <button type="button" onclick="setMyPersona('Přítelkyně')" id="pPrBtn" class="py-2.5 rounded-xl text-sm font-bold border">🙋‍♀️ Přítelkyně</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Apps Script URL (`/exec`)</label>
+          <input type="url" id="inputUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-base" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">PIN</label>
+          <input type="password" id="inputPin" inputmode="numeric" placeholder="Váš PIN" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-base" />
+        </div>
+        <div class="flex justify-between pt-2">
+          <button onclick="resetToDemo()" class="text-xs font-bold text-slate-400">Použít Demo</button>
+          <button onclick="saveConnection()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold">Uložit & Načíst</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Kategorie pro vybraný měsíc -->
+      <div id="stCatsTab" class="hidden space-y-4">
+        <p class="text-xs text-slate-500">Správa kategorií pro měsíc <strong id="catsModalMonth"></strong>:</p>
+        <div id="modalCatsList" class="space-y-2 max-h-52 overflow-y-auto"></div>
+
+        <form onsubmit="addCategoryFromModal(event)" class="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 border border-slate-200">
+          <p class="text-xs font-bold text-slate-700">+ Přidat novou kategorii</p>
+          <input type="text" id="newCatName" placeholder="Název (např. Dovolená, Zdraví)" required class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="newCatType" class="bg-white border border-slate-300 rounded-xl px-2 py-2 text-sm font-semibold">
+              <option value="Výdaj">Výdaj</option>
+              <option value="Spoření">Spoření</option>
+            </select>
+            <input type="number" id="newCatLimit" inputmode="numeric" placeholder="Limit Kč (volitelné)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" id="newCatFuture" checked class="rounded" />
+            Přidat i do všech následujících měsíců 2027
+          </label>
+          <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-bold">Přidat kategorii</button>
+        </form>
+      </div>
+
+      <!-- Tab 3: Spořicí cíle -->
+      <div id="stGoalsTab" class="hidden space-y-4">
+        <div id="modalGoalsList" class="space-y-2"></div>
+        <form onsubmit="addGoalFromModal(event)" class="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 border border-slate-200">
+          <p class="text-xs font-bold text-slate-700">+ Nový spořicí cíl</p>
+          <input type="text" id="newGoalName" placeholder="Název cíle (např. Nové auto, Rezerva)" required class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" id="newGoalTarget" inputmode="numeric" placeholder="Cílová částka" required class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+            <input type="number" id="newGoalInitial" inputmode="numeric" placeholder="Počáteční vklad (0)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+          <button type="submit" class="w-full bg-sky-600 text-white py-2.5 rounded-xl text-sm font-bold">Vytvořit cíl</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MONTHS_2027 = [
+      { id: "2027-01", label: "Leden 2027" }, { id: "2027-02", label: "Únor 2027" },
+      { id: "2027-03", label: "Březen 2027" }, { id: "2027-04", label: "Duben 2027" },
+      { id: "2027-05", label: "Květen 2027" }, { id: "2027-06", label: "Červen 2027" },
+      { id: "2027-07", label: "Červenec 2027" }, { id: "2027-08", label: "Srpen 2027" },
+      { id: "2027-09", label: "Září 2027" }, { id: "2027-10", label: "Říjen 2027" },
+      { id: "2027-11", label: "Listopad 2027" }, { id: "2027-12", label: "Prosinec 2027" }
+    ];
+    const PALETTE = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#f97316', '#14b8a6', '#ef4444', '#84cc16'];
+    const fmt = (n) => new Intl.NumberFormat('cs-CZ').format(Math.round(n || 0)) + ' Kč';
+
+    let db = { transactions: [], categories: [], goals: [], templates: [] };
+    let currentMonth = "2027-01";
+    let txType = "Výdaj";
+    let txWho = localStorage.getItem('budget_persona') || "Já";
+    let txCategory = "";
+    let editingId = null;
+    let histFilter = "all";
+    let catChart = null;
+    let yrChart = null;
+
+    function buildDemoDb() {
+      const cats = [];
+      MONTHS_2027.forEach(m => {
+        [["Jídlo","Výdaj",12000],["Nájem","Výdaj",12000],["Auto","Výdaj",4000],["Kočky","Výdaj",2000],["Jiné","Výdaj",3000],["Rezerva","Spoření",5000]]
+          .forEach(([name, type, limit]) => cats.push({ month: m.id, name, type, limit }));
+      });
+      return {
+        transactions: [
+          { id: "d1", date: "2027-01-10", month: "2027-01", type: "Výdělek", category: "Výplata", amount: 30000, who: "Já", note: "Stálý příjem" },
+          { id: "d2", date: "2027-01-05", month: "2027-01", type: "Výdělek", category: "Směna", amount: 6500, who: "Přítelkyně", note: "1. Směna" },
+          { id: "d3", date: "2027-01-12", month: "2027-01", type: "Výdělek", category: "Směna", amount: 7200, who: "Přítelkyně", note: "2. Směna" },
+          { id: "d4", date: "2027-01-02", month: "2027-01", type: "Výdaj", category: "Nájem", amount: 12000, who: "Společně", note: "Nájem leden" },
+          { id: "d5", date: "2027-01-08", month: "2027-01", type: "Výdaj", category: "Jídlo", amount: 2450, who: "Já", note: "Rohlik + Lidl" },
+          { id: "d6", date: "2027-01-11", month: "2027-01", type: "Výdaj", category: "Kočky", amount: 1100, who: "Přítelkyně", note: "Granule + stelivo" },
+          { id: "d7", date: "2027-01-12", month: "2027-01", type: "Spoření", category: "Finanční rezerva", amount: 5000, who: "Společně", note: "Měsíční odklad" }
+        ],
+        categories: cats,
+        goals: [{ name: "Finanční rezerva", target: 100000, initial: 15000 }],
+        templates: [
+          { title: "Stálý příjem (Já)", type: "Výdělek", category: "Výplata", amount: 30000, who: "Já", day: 10, note: "Měsíční výplata" },
+          { title: "Směna (Přítelkyně)", type: "Výdělek", category: "Směna", amount: 5000, who: "Přítelkyně", day: null, note: "Směna" },
+          { title: "Nájem", type: "Výdaj", category: "Nájem", amount: 12000, who: "Společně", day: 1, note: "Měsíční nájem" }
+        ]
+      };
+    }
+
+    // Init
+    (function init() {
+      const sel = document.getElementById('monthSelect');
+      sel.innerHTML = MONTHS_2027.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
+      const now = new Date();
+      const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      currentMonth = MONTHS_2027.some(m => m.id === nowMonth) ? nowMonth : "2027-01";
+      sel.value = currentMonth;
+      sel.addEventListener('change', (e) => { currentMonth = e.target.value; renderAll(); });
+
+      setDateOffset(0);
+      setTxWho(txWho);
+      updatePersonaUI();
+      loadData();
+    })();
+
+    function getConfig() {
+      return {
+        url: localStorage.getItem('budget27_url') || '',
+        pin: localStorage.getItem('budget27_pin') || '',
+        persona: localStorage.getItem('budget_persona') || 'Já'
+      };
+    }
+
+    function setMyPersona(p) {
+      localStorage.setItem('budget_persona', p);
+      txWho = p;
+      setTxWho(p);
+      updatePersonaUI();
+    }
+
+    function updatePersonaUI() {
+      const p = localStorage.getItem('budget_persona') || 'Já';
+      document.getElementById('whoBadge').textContent = p === 'Já' ? '🙋‍♂️ Já' : '🙋‍♀️ Přítelkyně';
+      document.getElementById('pJaBtn').className = `py-2.5 rounded-xl text-sm font-bold border ${p === 'Já' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+      document.getElementById('pPrBtn').className = `py-2.5 rounded-xl text-sm font-bold border ${p === 'Přítelkyně' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+    }
+
+    async function loadData() {
+      const { url, pin } = getConfig();
+      const banner = document.getElementById('statusBanner');
+      const statusEl = document.getElementById('connectionStatus');
+      const dot = document.getElementById('statusDot');
+
+      if (!url) {
+        if (!db.transactions.length) db = buildDemoDb();
+        banner.classList.remove('hidden');
+        statusEl.textContent = "Ukázkový režim (Demo) – data se ukládají jen dočasně";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        renderAll();
+        return;
+      }
+
+      dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse";
+      try {
+        const res = await fetch(`${url}?pin=${encodeURIComponent(pin)}`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error);
+        db = json;
+        banner.classList.add('hidden');
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500";
+        renderAll();
+      } catch (err) {
+        banner.classList.remove('hidden');
+        statusEl.textContent = "Chyba: " + err.message;
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+      }
+    }
+
+    async function apiPost(payload) {
+      const { url, pin } = getConfig();
+      if (!url) {
+        // Demo simulace v paměti
+        if (payload.action === 'addTransaction') {
+          db.transactions.push({ ...payload, id: 'demo_' + Date.now(), month: payload.date.slice(0, 7), amount: Number(payload.amount) });
+        } else if (payload.action === 'updateTransaction') {
+          const idx = db.transactions.findIndex(t => t.id === payload.id);
+          if (idx !== -1) db.transactions[idx] = { ...payload, month: payload.date.slice(0, 7), amount: Number(payload.amount) };
+        } else if (payload.action === 'deleteTransaction') {
+          db.transactions = db.transactions.filter(t => t.id !== payload.id);
+        } else if (payload.action === 'addCategory') {
+          const startM = Number(payload.month.split('-')[1]);
+          MONTHS_2027.forEach((m, i) => {
+            if (payload.applyFuture ? (i + 1 >= startM) : (m.id === payload.month)) {
+              if (!db.categories.some(c => c.month === m.id && c.name === payload.name)) {
+                db.categories.push({ month: m.id, name: payload.name, type: payload.type, limit: Number(payload.limit) || 0 });
+              }
+            }
+          });
+        } else if (payload.action === 'deleteCategory') {
+          const startM = Number(payload.month.split('-')[1]);
+          db.categories = db.categories.filter(c => {
+            if (c.name !== payload.name) return true;
+            const cm = Number(c.month.split('-')[1]);
+            return payload.applyFuture ? !(cm >= startM) : (c.month !== payload.month);
+          });
+        } else if (payload.action === 'updateCategoryLimit') {
+          const cat = db.categories.find(c => c.month === payload.month && c.name === payload.name);
+          if (cat) cat.limit = Number(payload.limit) || 0;
+        } else if (payload.action === 'addGoal') {
+          db.goals.push({ name: payload.name, target: Number(payload.target), initial: Number(payload.initial) || 0 });
+        } else if (payload.action === 'deleteGoal') {
+          db.goals = db.goals.filter(g => g.name !== payload.name);
+        }
+        renderAll();
+        return { ok: true };
+      }
+
+      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...payload, pin }) });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+      await loadData();
+      return json;
+    }
+
+    function renderAll() {
+      renderHome();
+      renderAddFormCategories();
+      renderTemplates();
+      renderHistory();
+      renderYear();
+      if (!document.getElementById('settingsModal').classList.contains('hidden')) {
+        renderModalCats();
+        renderModalGoals();
+      }
+    }
+
+    function renderHome() {
+      const mTx = db.transactions.filter(t => t.month === currentMonth);
+      const sum = (arr) => arr.reduce((a, b) => a + b.amount, 0);
+
+      const income = sum(mTx.filter(t => t.type === 'Výdělek'));
+      const expenses = sum(mTx.filter(t => t.type === 'Výdaj'));
+      const savings = sum(mTx.filter(t => t.type === 'Spoření'));
+      const remaining = income - expenses - savings;
+      const pct = income > 0 ? Math.min(100, Math.round(((expenses + savings) / income) * 100)) : 0;
+
+      document.getElementById('kpiRemaining').textContent = fmt(remaining);
+      document.getElementById('kpiIncome').textContent = fmt(income);
+      document.getElementById('kpiExpenses').textContent = fmt(expenses);
+      document.getElementById('kpiSavings').textContent = fmt(savings);
+      document.getElementById('budgetPercentBadge').textContent = `${pct} % využito`;
+      const prog = document.getElementById('budgetProgress');
+      prog.style.width = `${pct}%`;
+      prog.className = `h-full rounded-full transition-all duration-500 ${pct > 90 ? 'bg-rose-400' : 'bg-emerald-400'}`;
+
+      // Chytrá rada: neuhrazený nájem / fixní platby & denní limit
+      const rentTpl = db.templates.find(t => t.type === 'Výdaj' && t.category.toLowerCase().includes('nájem'));
+      const rentPaid = sum(mTx.filter(t => t.type === 'Výdaj' && t.category.toLowerCase().includes('nájem')));
+      const unpaidRent = rentTpl && rentPaid < rentTpl.amount ? (rentTpl.amount - rentPaid) : 0;
+      const freeAfterFixed = remaining - unpaidRent;
+
+      const [yr, mo] = currentMonth.split('-').map(Number);
+      const daysInMonth = new Date(yr, mo, 0).getDate();
+      const today = new Date();
+      const isCurrent = today.getFullYear() === yr && (today.getMonth() + 1) === mo;
+      const daysLeft = isCurrent ? Math.max(1, daysInMonth - today.getDate() + 1) : daysInMonth;
+      const dailyLimit = Math.max(0, freeAfterFixed / daysLeft);
+
+      document.getElementById('freeAfterFixedText').textContent = unpaidRent > 0
+        ? `Po odečtení nájmu: ${fmt(freeAfterFixed)}`
+        : `Volné k utrácení: ${fmt(freeAfterFixed)}`;
+      document.getElementById('dailyLimitText').textContent = `${fmt(dailyLimit)} / den`;
+
+      // Já vs Přítelkyně
+      document.getElementById('incJa').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdělek' && t.who === 'Já')));
+      document.getElementById('incPr').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdělek' && t.who === 'Přítelkyně')));
+      document.getElementById('expJa').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Já')));
+      document.getElementById('expPr').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Přítelkyně')));
+      document.getElementById('expSp').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Společně')));
+
+      // Kategorie s limity
+      const monthCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj');
+      const extraCatsInTx = [...new Set(mTx.filter(t => t.type === 'Výdaj').map(t => t.category))]
+        .filter(name => !monthCats.some(c => c.name === name))
+        .map(name => ({ month: currentMonth, name, type: 'Výdaj', limit: 0 }));
+      const allExpCats = [...monthCats, ...extraCatsInTx];
+
+      const catTotals = allExpCats.map(c => ({
+        ...c,
+        spent: sum(mTx.filter(t => t.type === 'Výdaj' && t.category === c.name))
+      }));
+
+      document.getElementById('categoryBars').innerHTML = catTotals.length ? catTotals.map((c, idx) => {
+        const limitPct = c.limit > 0 ? Math.min(100, Math.round((c.spent / c.limit) * 100)) : (expenses > 0 ? Math.round((c.spent / expenses) * 100) : 0);
+        const barColor = c.limit > 0
+          ? (c.spent > c.limit ? '#ef4444' : c.spent > c.limit * 0.8 ? '#f59e0b' : '#10b981')
+          : PALETTE[idx % PALETTE.length];
+        const rightText = c.limit > 0 ? `${fmt(c.spent)} / ${fmt(c.limit)}` : fmt(c.spent);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span class="text-slate-700">${c.name}</span>
+              <span class="${c.limit > 0 && c.spent > c.limit ? 'text-rose-600' : 'text-slate-900'}">${rightText}</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width: ${limitPct}%; background-color: ${barColor}"></div>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-xs text-slate-400">Žádné kategorie pro tento měsíc.</p>`;
+
+      // Koláčový graf
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      if (catChart) catChart.destroy();
+      catChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: catTotals.map(c => c.name),
+          datasets: [{ data: catTotals.map(c => c.spent), backgroundColor: catTotals.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } }
+      });
+
+      // Spořicí cíle
+      document.getElementById('goalsList').innerHTML = db.goals.length ? db.goals.map(g => {
+        const savedAllTime = g.initial + sum(db.transactions.filter(t => t.type === 'Spoření' && t.category === g.name));
+        const gp = g.target > 0 ? Math.min(100, Math.round((savedAllTime / g.target) * 100)) : 0;
+        return `
+          <div class="bg-slate-50 rounded-2xl p-3">
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-800">${g.name}</span>
+              <span class="text-sky-700">${fmt(savedAllTime)} / ${fmt(g.target)} (${gp} %)</span>
+            </div>
+            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+              <div class="bg-sky-500 h-full rounded-full" style="width: ${gp}%"></div>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-xs text-slate-400">Zatím nemáte žádné spořicí cíle.</p>`;
+    }
+
+    function renderTemplates() {
+      const html = db.templates.map((t, i) => `
+        <button type="button" onclick="applyTemplate(${i})" class="shrink-0 bg-white border border-slate-200 active:scale-95 transition rounded-2xl px-3.5 py-2 text-left shadow-sm">
+          <p class="text-xs font-bold text-slate-800">⚡ ${t.title}</p>
+          <p class="text-[11px] font-semibold ${t.type === 'Výdělek' ? 'text-emerald-600' : 'text-indigo-600'}">${fmt(t.amount)}</p>
+        </button>`).join('');
+      document.getElementById('quickTemplatesHome').innerHTML = html;
+      document.getElementById('quickTemplatesAdd').innerHTML = html;
+    }
+
+    function applyTemplate(idx) {
+      const t = db.templates[idx];
+      if (!t) return;
+      switchView('add');
+      setTxType(t.type);
+      setTxWho(t.who);
+      document.getElementById('txAmount').value = t.amount;
+      document.getElementById('txNote').value = t.note || t.title;
+      txCategory = t.category;
+      if (t.day) {
+        const [yr, mo] = currentMonth.split('-');
+        document.getElementById('txDate').value = `${yr}-${mo}-${String(t.day).padStart(2, '0')}`;
+      } else {
+        setDateOffset(0);
+      }
+      renderAddFormCategories();
+    }
+
+    function setTxType(type) {
+      txType = type;
+      document.getElementById('typeExpBtn').className = type === 'Výdaj' ? "py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm" : "py-2 rounded-xl text-xs font-bold text-slate-600";
+      document.getElementById('typeIncBtn').className = type === 'Výdělek' ? "py-2 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-sm" : "py-2 rounded-xl text-xs font-bold text-slate-600";
+      document.getElementById('typeSavBtn').className = type === 'Spoření' ? "py-2 rounded-xl text-xs font-bold bg-white text-sky-700 shadow-sm" : "py-2 rounded-xl text-xs font-bold text-slate-600";
+      renderAddFormCategories();
+    }
+
+    function setTxWho(who) {
+      txWho = who;
+      const active = "bg-indigo-600 text-white border-indigo-600 shadow-sm";
+      const idle = "bg-white text-slate-700 border-slate-200";
+      document.getElementById('whoJaBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Já' ? active : idle}`;
+      document.getElementById('whoPrBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Přítelkyně' ? active : idle}`;
+      document.getElementById('whoSpBtn').className = `py-2.5 rounded-2xl text-xs font-bold border transition ${who === 'Společně' ? active : idle}`;
+    }
+
+    function renderAddFormCategories() {
+      let list = [];
+      if (txType === 'Výdaj') {
+        list = db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj').map(c => c.name);
+      } else if (txType === 'Výdělek') {
+        list = ['Směna', 'Výplata', 'Bonus / Jiné'];
+      } else {
+        const goalNames = db.goals.map(g => g.name);
+        const savCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Spoření').map(c => c.name);
+        list = [...new Set([...goalNames, ...savCats])];
+      }
+      if (!list.includes(txCategory)) txCategory = list[0] || '';
+
+      document.getElementById('txCategoryChips').innerHTML = list.map(cat => {
+        const active = cat === txCategory;
+        return `<button type="button" onclick="txCategory='${cat.replace(/'/g, "\\'")}'; renderAddFormCategories();" class="px-4 py-2 rounded-2xl text-sm font-bold transition ${active ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-700 border border-slate-200'}">${cat}</button>`;
+      }).join('');
+    }
+
+    function addQuickAmount(v) {
+      const inp = document.getElementById('txAmount');
+      inp.value = (Number(inp.value) || 0) + v;
+    }
+
+    function setDateOffset(offset) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      const [yr, mo] = currentMonth.split('-');
+      const day = String(d.getDate()).padStart(2, '0');
+      document.getElementById('txDate').value = `${yr}-${mo}-${day}`;
+    }
+
+    async function submitTx(e) {
+      e.preventDefault();
+      const btn = document.getElementById('txSubmitBtn');
+      const fb = document.getElementById('formFeedback');
+      btn.disabled = true;
+      btn.textContent = "Ukládám...";
+
+      const payload = {
+        action: editingId ? 'updateTransaction' : 'addTransaction',
+        id: editingId,
+        date: document.getElementById('txDate').value,
+        type: txType,
+        category: txCategory,
+        amount: document.getElementById('txAmount').value,
+        who: txWho,
+        note: document.getElementById('txNote').value.trim()
+      };
+
+      try {
+        await apiPost(payload);
+        fb.textContent = editingId ? "✅ Záznam upraven!" : "✅ Zapsáno!";
+        fb.className = "mt-4 p-3 rounded-2xl text-sm font-bold text-center bg-emerald-50 text-emerald-700 block";
+        cancelEdit(true);
+      } catch (err) {
+        fb.textContent = "❌ " + err.message;
+        fb.className = "mt-4 p-3 rounded-2xl text-sm font-bold text-center bg-rose-50 text-rose-600 block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = editingId ? "Uložit změny" : "Uložit záznam";
+      }
+    }
+
+    function startEdit(id) {
+      const tx = db.transactions.find(t => t.id === id);
+      if (!tx) return;
+      editingId = id;
+      switchView('add');
+      document.getElementById('editBanner').classList.remove('hidden');
+      document.getElementById('txDeleteBtn').classList.remove('hidden');
+      document.getElementById('txSubmitBtn').textContent = "Uložit změny";
+      setTxType(tx.type);
+      setTxWho(tx.who);
+      txCategory = tx.category;
+      renderAddFormCategories();
+      document.getElementById('txAmount').value = tx.amount;
+      document.getElementById('txDate').value = tx.date;
+      document.getElementById('txNote').value = tx.note || '';
+    }
+
+    function cancelEdit(keepFeedback = false) {
+      editingId = null;
+      document.getElementById('editBanner').classList.add('hidden');
+      document.getElementById('txDeleteBtn').classList.add('hidden');
+      document.getElementById('txSubmitBtn').textContent = "Uložit záznam";
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+      if (!keepFeedback) document.getElementById('formFeedback').classList.add('hidden');
+    }
+
+    async function deleteCurrentEdit() {
+      if (!editingId || !confirm("Opravdu chcete tento záznam smazat?")) return;
+      try {
+        await apiPost({ action: 'deleteTransaction', id: editingId });
+        cancelEdit();
+        switchView('history');
+      } catch (err) {
+        alert("Chyba při mazání: " + err.message);
+      }
+    }
+
+    function setHistFilter(f) {
+      histFilter = f;
+      const map = { all: 'hfAll', 'Výdaj': 'hfExp', 'Výdělek': 'hfInc', 'Spoření': 'hfSav', 'Já': 'hfJa', 'Přítelkyně': 'hfPr' };
+      Object.entries(map).forEach(([key, id]) => {
+        document.getElementById(id).className = `px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${key === f ? 'bg-slate-800 text-white' : 'bg-white border border-slate-200 text-slate-600'}`;
+      });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const q = document.getElementById('histSearch').value.toLowerCase().trim();
+      let list = db.transactions.filter(t => t.month === currentMonth);
+
+      if (histFilter !== 'all') {
+        list = list.filter(t => t.type === histFilter || t.who === histFilter);
+      }
+      if (q) {
+        list = list.filter(t => t.category.toLowerCase().includes(q) || t.note.toLowerCase().includes(q) || t.who.toLowerCase().includes(q));
+      }
+      list.sort((a, b) => b.date.localeCompare(a.date));
+
+      document.getElementById('historyList').innerHTML = list.length ? list.map(t => {
+        const color = t.type === 'Výdělek' ? 'text-emerald-600' : (t.type === 'Spoření' ? 'text-sky-600' : 'text-slate-900');
+        const sign = t.type === 'Výdělek' ? '+' : (t.type === 'Spoření' ? '🎯 ' : '-');
+        const whoIcon = t.who === 'Já' ? '🙋‍♂️' : (t.who === 'Přítelkyně' ? '🙋‍♀️' : '👫');
+        return `
+          <div onclick="startEdit('${t.id}')" class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm flex justify-between items-center active:scale-[0.99] transition cursor-pointer">
+            <div class="min-w-0 pr-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-bold text-slate-800 truncate">${t.category}</span>
+                <span class="text-xs">${whoIcon}</span>
+              </div>
+              <p class="text-xs text-slate-500 truncate">${t.date.slice(8)}. ${Number(t.date.slice(5,7))}. ${t.note ? '• ' + t.note : ''}</p>
+            </div>
+            <span class="text-sm font-extrabold ${color} shrink-0">${sign}${fmt(t.amount)}</span>
+          </div>`;
+      }).join('') : `<p class="text-center text-sm text-slate-400 py-8">Žádné záznamy neodpovídají filtru.</p>`;
+    }
+
+    function renderYear() {
+      const sum = (arr) => arr.reduce((a, b) => a + b.amount, 0);
+      const yTx = db.transactions;
+      const yInc = sum(yTx.filter(t => t.type === 'Výdělek'));
+      const yExp = sum(yTx.filter(t => t.type === 'Výdaj'));
+      const ySav = sum(yTx.filter(t => t.type === 'Spoření'));
+
+      document.getElementById('yrIncome').textContent = fmt(yInc);
+      document.getElementById('yrExpenses').textContent = fmt(yExp);
+      document.getElementById('yrSavings').textContent = fmt(ySav);
+      document.getElementById('yrBalance').textContent = fmt(yInc - yExp - ySav);
+
+      const mInc = MONTHS_2027.map(m => sum(yTx.filter(t => t.month === m.id && t.type === 'Výdělek')));
+      const mExp = MONTHS_2027.map(m => sum(yTx.filter(t => t.month === m.id && t.type === 'Výdaj')));
+
+      const ctx = document.getElementById('yearChart').getContext('2d');
+      if (yrChart) yrChart.destroy();
+      yrChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: MONTHS_2027.map(m => m.label.slice(0, 3)),
+          datasets: [
+            { label: 'Příjmy', data: mInc, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Výdaje', data: mExp, backgroundColor: '#f59e0b', borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const catTotals = {};
+      yTx.filter(t => t.type === 'Výdaj').forEach(t => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
+      const sorted = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      document.getElementById('yearCategoryList').innerHTML = sorted.length
+        ? sorted.map(([name, val]) => `<div class="flex justify-between py-1.5 border-b border-slate-100"><span class="font-medium text-slate-700">${name}</span><span class="font-bold text-slate-900">${fmt(val)}</span></div>`).join('')
+        : `<p class="text-xs text-slate-400">Zatím žádná roční data.</p>`;
+    }
+
+    // Navigace a Modaly
+    function switchView(view) {
+      ['Home', 'Add', 'History', 'Year'].forEach(v => {
+        const active = v.toLowerCase() === view;
+        document.getElementById('view' + v).classList.toggle('hidden', !active);
+        document.getElementById('nav' + v).className = `py-2.5 flex flex-col items-center gap-0.5 ${active ? 'text-indigo-600' : 'text-slate-400'}`;
+      });
+      if (view === 'add' && !editingId) setDateOffset(0);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openSettings(tab = 'conn') {
+      const c = getConfig();
+      document.getElementById('inputUrl').value = c.url;
+      document.getElementById('inputPin').value = c.pin;
+      switchSettingsTab(tab);
+      renderModalCats();
+      renderModalGoals();
+      document.getElementById('settingsModal').classList.replace('hidden', 'flex');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.replace('flex', 'hidden'); }
+
+    function switchSettingsTab(tab) {
+      ['conn', 'cats', 'goals'].forEach(t => {
+        const active = t === tab;
+        document.getElementById('st' + t[0].toUpperCase() + t.slice(1) + 'Tab').classList.toggle('hidden', !active);
+        document.getElementById('st' + t[0].toUpperCase() + t.slice(1) + 'Btn').className = active ? "py-2 rounded-xl bg-white shadow-sm" : "py-2 rounded-xl text-slate-600";
+      });
+    }
+
+    function saveConnection() {
+      localStorage.setItem('budget27_url', document.getElementById('inputUrl').value.trim());
+      localStorage.setItem('budget27_pin', document.getElementById('inputPin').value.trim());
+      closeSettings();
+      loadData();
+    }
+    function resetToDemo() {
+      localStorage.removeItem('budget27_url');
+      localStorage.removeItem('budget27_pin');
+      db = buildDemoDb();
+      closeSettings();
+      loadData();
+    }
+
+    function renderModalCats() {
+      const mObj = MONTHS_2027.find(m => m.id === currentMonth);
+      document.getElementById('catsModalMonth').textContent = mObj ? mObj.label : currentMonth;
+      const list = db.categories.filter(c => c.month === currentMonth);
+      document.getElementById('modalCatsList').innerHTML = list.map(c => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl text-xs gap-2">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800">${c.name}</span>
+            <span class="text-slate-400 ml-1">(${c.type})</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" value="${c.limit}" onchange="updateCatLimit('${c.name.replace(/'/g, "\\'")}', this.value)" class="w-20 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right font-semibold" title="Měsíční limit" />
+            <button onclick="deleteCat('${c.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-1.5 py-1" title="Smazat kategorii">🗑️</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function addCategoryFromModal(e) {
+      e.preventDefault();
+      await apiPost({
+        action: 'addCategory',
+        month: currentMonth,
+        name: document.getElementById('newCatName').value.trim(),
+        type: document.getElementById('newCatType').value,
+        limit: document.getElementById('newCatLimit').value,
+        applyFuture: document.getElementById('newCatFuture').checked
+      });
+      document.getElementById('newCatName').value = '';
+      document.getElementById('newCatLimit').value = '';
+    }
+
+    async function updateCatLimit(name, limit) {
+      await apiPost({ action: 'updateCategoryLimit', month: currentMonth, name, limit });
+    }
+
+    async function deleteCat(name) {
+      const applyFuture = confirm(`Smazat kategorii "${name}" i ze všech následujících měsíců?\n\nOK = tento i další měsíce\nZrušit = jen tento měsíc`);
+      await apiPost({ action: 'deleteCategory', month: currentMonth, name, applyFuture });
+    }
+
+    function renderModalGoals() {
+      document.getElementById('modalGoalsList').innerHTML = db.goals.map(g => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl text-xs">
+          <div>
+            <span class="font-bold text-slate-800">${g.name}</span>
+            <span class="text-slate-500 ml-1">(Cíl: ${fmt(g.target)})</span>
+          </div>
+          <button onclick="deleteGoal('${g.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-2">🗑️</button>
+        </div>`).join('');
+    }
+
+    async function addGoalFromModal(e) {
+      e.preventDefault();
+      await apiPost({
+        action: 'addGoal',
+        name: document.getElementById('newGoalName').value.trim(),
+        target: document.getElementById('newGoalTarget').value,
+        initial: document.getElementById('newGoalInitial').value || 0
+      });
+      document.getElementById('newGoalName').value = '';
+      document.getElementById('newGoalTarget').value = '';
+      document.getElementById('newGoalInitial').value = '';
+    }
+
+    async function deleteGoal(name) {
+      if (confirm(`Smazat cíl "${name}"?`)) {
+        await apiPost({ action: 'deleteGoal', name });
+      }
+    }
+  </script>
+</body>
+</html>
