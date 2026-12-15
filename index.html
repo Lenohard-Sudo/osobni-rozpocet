@@ -26,6 +26,9 @@
     body { -webkit-tap-highlight-color: transparent; }
     .safe-pb { padding-bottom: env(safe-area-inset-bottom, 12px); }
     html.dark { color-scheme: dark; }
+    input[type="color"] { -webkit-appearance: none; appearance: none; padding: 0; border: none; background: transparent; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 9999px; }
   </style>
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen font-sans pb-24 transition-colors">
@@ -176,7 +179,7 @@
         <div>
           <div class="flex justify-between items-center mb-1.5 px-1">
             <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Kategorie</label>
-            <button type="button" onclick="openSettings('cats')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">+ Přidat / Smazat</button>
+            <button type="button" onclick="openSettings('cats')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">+ Upravit / Barvy</button>
           </div>
           <div id="txCategoryChips" class="flex flex-wrap gap-2"></div>
         </div>
@@ -319,11 +322,17 @@
 
       <!-- Tab 2: Kategorie -->
       <div id="stCatsTab" class="hidden space-y-4">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Kategorie pro měsíc <strong id="catsModalMonth"></strong>:</p>
-        <div id="modalCatsList" class="space-y-2 max-h-52 overflow-y-auto"></div>
+        <div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+          <span>Kategorie pro <strong id="catsModalMonth"></strong></span>
+          <span>Pořadí • Barva • Limit</span>
+        </div>
+        <div id="modalCatsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
         <form onsubmit="addCategoryFromModal(event)" class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl space-y-2.5 border border-slate-200 dark:border-slate-700">
           <p class="text-xs font-bold text-slate-700 dark:text-slate-200">+ Přidat novou kategorii</p>
-          <input type="text" id="newCatName" placeholder="Název (např. Dovolená, Zdraví)" required class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
+          <div class="flex gap-2 items-center">
+            <input type="color" id="newCatColor" value="#4f46e5" title="Barva kategorie" class="w-9 h-9 rounded-full cursor-pointer shrink-0 border border-slate-300 dark:border-slate-600" />
+            <input type="text" id="newCatName" placeholder="Název (např. Dovolená, Zdraví)" required class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base min-w-0" />
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="newCatType" class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-2 py-2 text-sm font-semibold">
               <option value="Výdaj">Výdaj</option>
@@ -427,6 +436,13 @@
     let yrChart = null;
     let pendingSaves = 0;
 
+    function getSortedMonthCats(month, type = null) {
+      return db.categories
+        .filter(c => c.month === month && (!type || c.type === type))
+        .slice()
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    }
+
     function saveCache() {
       try {
         if (getConfig().url) localStorage.setItem(CACHE_KEY, JSON.stringify(db));
@@ -487,8 +503,14 @@
     function buildDemoDb() {
       const cats = [];
       MONTHS_2027.forEach(m => {
-        [["Jídlo","Výdaj",12000],["Nájem","Výdaj",12000],["Auto","Výdaj",4000],["Kočky","Výdaj",2000],["Jiné","Výdaj",3000],["Rezerva","Spoření",5000]]
-          .forEach(([name, type, limit]) => cats.push({ month: m.id, name, type, limit }));
+        [
+          ["Jídlo", "Výdaj", 12000, "#4f46e5", 1],
+          ["Nájem", "Výdaj", 12000, "#0ea5e9", 2],
+          ["Auto", "Výdaj", 4000, "#10b981", 3],
+          ["Kočky", "Výdaj", 2000, "#f59e0b", 4],
+          ["Jiné", "Výdaj", 3000, "#ec4899", 5],
+          ["Rezerva", "Spoření", 5000, "#8b5cf6", 6]
+        ].forEach(([name, type, limit, color, order]) => cats.push({ month: m.id, name, type, limit, color, order }));
       });
       return {
         transactions: [
@@ -561,7 +583,6 @@
         return;
       }
 
-      // Okamžitě zobrazí poslední uložená data z cache (0 ms start)
       if (!db.transactions.length) {
         const cached = loadCache();
         if (cached) {
@@ -601,7 +622,16 @@
         MONTHS_2027.forEach((m, i) => {
           if (payload.applyFuture ? (i + 1 >= startM) : (m.id === payload.month)) {
             if (!db.categories.some(c => c.month === m.id && c.name === payload.name)) {
-              db.categories.push({ month: m.id, name: payload.name, type: payload.type, limit: Number(payload.limit) || 0 });
+              const inMonth = db.categories.filter(c => c.month === m.id);
+              const maxOrd = inMonth.reduce((mx, c) => Math.max(mx, c.order || 0), inMonth.length);
+              db.categories.push({
+                month: m.id,
+                name: payload.name,
+                type: payload.type,
+                limit: Number(payload.limit) || 0,
+                color: payload.color || PALETTE[inMonth.length % PALETTE.length],
+                order: maxOrd + 1
+              });
             }
           }
         });
@@ -615,6 +645,25 @@
       } else if (payload.action === 'updateCategoryLimit') {
         const cat = db.categories.find(c => c.month === payload.month && c.name === payload.name);
         if (cat) cat.limit = Number(payload.limit) || 0;
+      } else if (payload.action === 'updateCategoryColor') {
+        const startM = Number(payload.month.split('-')[1]);
+        db.categories.forEach(c => {
+          if (c.name !== payload.name) return;
+          const cm = Number(c.month.split('-')[1]);
+          if (payload.applyFuture ? (cm >= startM) : (c.month === payload.month)) {
+            c.color = payload.color;
+          }
+        });
+      } else if (payload.action === 'reorderCategories') {
+        const startM = Number(payload.month.split('-')[1]);
+        const orderMap = {};
+        (payload.orderedNames || []).forEach((name, idx) => { orderMap[name] = idx + 1; });
+        db.categories.forEach(c => {
+          const cm = Number(c.month.split('-')[1]);
+          if (payload.applyFuture ? (cm >= startM) : (c.month === payload.month)) {
+            if (orderMap[c.name] !== undefined) c.order = orderMap[c.name];
+          }
+        });
       } else if (payload.action === 'addTemplate') {
         db.templates.push({ ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null });
       } else if (payload.action === 'updateTemplate') {
@@ -635,12 +684,10 @@
       const { url, pin } = getConfig();
       const tempId = 'tmp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
-      // 1. Okamžitě propíše změnu do UI (0 ms)
       applyLocalMutation(payload, tempId);
 
       if (!url) return Promise.resolve({ ok: true });
 
-      // 2. Na pozadí pošle jediný POST požadavek bez znovustahování celého sešitu
       pendingSaves++;
       updateSyncUI();
 
@@ -722,25 +769,33 @@
       document.getElementById('expJa').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && isMale(t.who))));
       document.getElementById('expPr').textContent = fmt(sum(mTx.filter(t => t.type === 'Výdaj' && t.who === 'Přítelkyně')));
 
-      const monthCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj');
+      const monthCats = getSortedMonthCats(currentMonth, 'Výdaj');
       const extraCatsInTx = [...new Set(mTx.filter(t => t.type === 'Výdaj').map(t => t.category))]
         .filter(name => !monthCats.some(c => c.name === name))
-        .map(name => ({ month: currentMonth, name, type: 'Výdaj', limit: 0 }));
+        .map((name, i) => ({ month: currentMonth, name, type: 'Výdaj', limit: 0, color: PALETTE[(monthCats.length + i) % PALETTE.length], order: 999 }));
       const allExpCats = [...monthCats, ...extraCatsInTx];
-      const catTotals = allExpCats.map(c => ({ ...c, spent: sum(mTx.filter(t => t.type === 'Výdaj' && t.category === c.name)) }));
+      const catTotals = allExpCats.map((c, idx) => ({
+        ...c,
+        color: c.color || PALETTE[idx % PALETTE.length],
+        spent: sum(mTx.filter(t => t.type === 'Výdaj' && t.category === c.name))
+      }));
 
-      document.getElementById('categoryBars').innerHTML = catTotals.length ? catTotals.map((c, idx) => {
+      document.getElementById('categoryBars').innerHTML = catTotals.length ? catTotals.map(c => {
         const limitPct = c.limit > 0 ? Math.min(100, Math.round((c.spent / c.limit) * 100)) : (expenses > 0 ? Math.round((c.spent / expenses) * 100) : 0);
-        const barColor = c.limit > 0 ? (c.spent > c.limit ? '#ef4444' : c.spent > c.limit * 0.8 ? '#f59e0b' : '#10b981') : PALETTE[idx % PALETTE.length];
+        const overLimit = c.limit > 0 && c.spent > c.limit;
+        const barColor = c.color;
         const rightText = c.limit > 0 ? `${fmt(c.spent)} / ${fmt(c.limit)}` : fmt(c.spent);
         return `
           <div>
             <div class="flex justify-between text-xs font-bold mb-1">
-              <span class="text-slate-700 dark:text-slate-200">${c.name}</span>
-              <span class="${c.limit > 0 && c.spent > c.limit ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}">${rightText}</span>
+              <span class="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${barColor}"></span>
+                ${c.name}
+              </span>
+              <span class="${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}">${overLimit ? '⚠️ ' : ''}${rightText}</span>
             </div>
-            <div class="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-              <div class="h-full rounded-full transition-all" style="width: ${limitPct}%; background-color: ${barColor}"></div>
+            <div class="w-full bg-slate-100 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${limitPct}%; background-color: ${barColor}"></div>
             </div>
           </div>`;
       }).join('') : `<p class="text-xs text-slate-400">Žádné kategorie pro tento měsíc.</p>`;
@@ -752,7 +807,7 @@
         type: 'doughnut',
         data: {
           labels: catTotals.map(c => c.name),
-          datasets: [{ data: catTotals.map(c => c.spent), backgroundColor: catTotals.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 0 }]
+          datasets: [{ data: catTotals.map(c => c.spent), backgroundColor: catTotals.map(c => c.color), borderWidth: 0 }]
         },
         options: {
           responsive: true,
@@ -827,13 +882,13 @@
 
     function getCategoryListForType(type) {
       if (type === 'Výdaj') {
-        return db.categories.filter(c => c.month === currentMonth && c.type === 'Výdaj').map(c => c.name);
+        return getSortedMonthCats(currentMonth, 'Výdaj').map(c => c.name);
       }
       if (type === 'Výdělek') {
         return ['Směna', 'Výplata', 'Bonus / Jiné'];
       }
       const goalNames = db.goals.map(g => g.name);
-      const savCats = db.categories.filter(c => c.month === currentMonth && c.type === 'Spoření').map(c => c.name);
+      const savCats = getSortedMonthCats(currentMonth, 'Spoření').map(c => c.name);
       return [...new Set([...goalNames, ...savCats])];
     }
 
@@ -1073,22 +1128,58 @@
       loadData();
     }
 
-    // Kategorie v modalu
+    // Kategorie v modalu (pořadí, barva, limit)
     function renderModalCats() {
       const mObj = MONTHS_2027.find(m => m.id === currentMonth);
       document.getElementById('catsModalMonth').textContent = mObj ? mObj.label : currentMonth;
-      const list = db.categories.filter(c => c.month === currentMonth);
-      document.getElementById('modalCatsList').innerHTML = list.map(c => `
-        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl text-xs gap-2">
-          <div class="min-w-0">
-            <span class="font-bold text-slate-800 dark:text-slate-100">${c.name}</span>
-            <span class="text-slate-400 ml-1">(${c.type})</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <input type="number" value="${c.limit}" onchange="updateCatLimit('${c.name.replace(/'/g, "\\'")}', this.value)" class="w-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-right font-semibold" />
-            <button onclick="deleteCat('${c.name.replace(/'/g, "\\'")}')" class="text-rose-500 font-bold px-1.5 py-1">✕</button>
-          </div>
-        </div>`).join('');
+      const list = getSortedMonthCats(currentMonth);
+      document.getElementById('modalCatsList').innerHTML = list.map((c, idx) => {
+        const catColor = c.color || PALETTE[idx % PALETTE.length];
+        const safeName = c.name.replace(/'/g, "\\'");
+        return `
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 px-2.5 py-2 rounded-xl text-xs gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <div class="flex gap-0.5 shrink-0">
+                <button type="button" onclick="moveCategory(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] ${idx === 0 ? 'opacity-30' : 'active:scale-90'}">▲</button>
+                <button type="button" onclick="moveCategory(${idx}, 1)" ${idx === list.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] ${idx === list.length - 1 ? 'opacity-30' : 'active:scale-90'}">▼</button>
+              </div>
+              <input type="color" value="${catColor}" onchange="updateCatColor('${safeName}', this.value)" title="Změnit barvu" class="w-6 h-6 rounded-full cursor-pointer shrink-0 border border-slate-300 dark:border-slate-600" />
+              <div class="min-w-0">
+                <p class="font-bold text-slate-800 dark:text-slate-100 truncate">${c.name}</p>
+                <p class="text-[10px] text-slate-400">${c.type}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <input type="number" value="${c.limit}" onchange="updateCatLimit('${safeName}', this.value)" class="w-[68px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-right font-semibold" />
+              <button type="button" onclick="deleteCat('${safeName}')" class="text-rose-500 font-bold px-1.5 py-1">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function moveCategory(idx, dir) {
+      const list = getSortedMonthCats(currentMonth);
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= list.length) return;
+      const orderedNames = list.map(c => c.name);
+      const [moved] = orderedNames.splice(idx, 1);
+      orderedNames.splice(targetIdx, 0, moved);
+      apiPost({
+        action: 'reorderCategories',
+        month: currentMonth,
+        orderedNames,
+        applyFuture: true
+      });
+    }
+
+    function updateCatColor(name, color) {
+      apiPost({
+        action: 'updateCategoryColor',
+        month: currentMonth,
+        name,
+        color,
+        applyFuture: true
+      });
     }
 
     function addCategoryFromModal(e) {
@@ -1099,10 +1190,13 @@
         name: document.getElementById('newCatName').value.trim(),
         type: document.getElementById('newCatType').value,
         limit: document.getElementById('newCatLimit').value,
+        color: document.getElementById('newCatColor').value,
         applyFuture: document.getElementById('newCatFuture').checked
       });
       document.getElementById('newCatName').value = '';
       document.getElementById('newCatLimit').value = '';
+      const nextCount = getSortedMonthCats(currentMonth).length;
+      document.getElementById('newCatColor').value = PALETTE[nextCount % PALETTE.length];
     }
 
     function updateCatLimit(name, limit) {
