@@ -39,6 +39,7 @@
       </div>
       <div class="flex items-center gap-1">
         <span id="whoBadge" onclick="openSettings('conn')" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 cursor-pointer whitespace-nowrap">👨 Přítel</span>
+        <span id="syncText" class="hidden text-[10px] font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Ukládám…</span>
         <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
         <button onclick="toggleTheme()" id="themeToggleBtn" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Přepnout vzhled">🌙</button>
         <button onclick="loadData()" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Obnovit">🔄</button>
@@ -380,8 +381,8 @@
           <p class="text-xs font-bold text-slate-700 dark:text-slate-200">+ Nový spořicí cíl</p>
           <input type="text" id="newGoalName" placeholder="Název cíle (např. Nové auto, Rezerva)" required class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
           <div class="grid grid-cols-2 gap-2">
-            <input type="number" id="newGoalTarget" inputmode="numeric" placeholder="Cílová částka" required class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
-            <input type="number" id="newGoalInitial" inputmode="numeric" placeholder="Počáteční vklad (0)" class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
+            <input type="number" id="newGoalTarget" inputmode="numeric" placeholder="Cílová částka" required class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
+            <input type="number" id="newGoalInitial" inputmode="numeric" placeholder="Počáteční vklad (0)" class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-base" />
           </div>
           <button type="submit" class="w-full bg-sky-600 text-white py-2.5 rounded-xl text-sm font-bold">Vytvořit cíl</button>
         </form>
@@ -406,6 +407,7 @@
     ];
 
     const PALETTE = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#f97316', '#14b8a6', '#ef4444', '#84cc16'];
+    const CACHE_KEY = 'budget27_cache';
     const fmt = (n) => new Intl.NumberFormat('cs-CZ').format(Math.round(n || 0)) + ' Kč';
 
     const isMale = (w) => w === 'Já' || w === 'Přítel';
@@ -423,6 +425,35 @@
     let histFilter = "all";
     let catChart = null;
     let yrChart = null;
+    let pendingSaves = 0;
+
+    function saveCache() {
+      try {
+        if (getConfig().url) localStorage.setItem(CACHE_KEY, JSON.stringify(db));
+      } catch (_) {}
+    }
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+
+    function updateSyncUI(forceState) {
+      const dot = document.getElementById('statusDot');
+      const syncText = document.getElementById('syncText');
+      if (pendingSaves > 0) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping shrink-0";
+        syncText.classList.remove('hidden');
+        return;
+      }
+      syncText.classList.add('hidden');
+      if (forceState === 'demo') dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
+      else if (forceState === 'syncing') dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse shrink-0";
+      else if (forceState === 'error') dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0";
+      else dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
+    }
 
     function updateThemeUI() {
       const dark = isDark();
@@ -521,80 +552,120 @@
       const { url, pin } = getConfig();
       const banner = document.getElementById('statusBanner');
       const statusEl = document.getElementById('connectionStatus');
-      const dot = document.getElementById('statusDot');
       if (!url) {
         if (!db.transactions.length) db = buildDemoDb();
         banner.classList.remove('hidden');
         statusEl.textContent = "Ukázkový režim (Demo) – data se ukládají jen dočasně";
-        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
+        updateSyncUI('demo');
         renderAll();
         return;
       }
-      dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse shrink-0";
+
+      // Okamžitě zobrazí poslední uložená data z cache (0 ms start)
+      if (!db.transactions.length) {
+        const cached = loadCache();
+        if (cached) {
+          db = cached;
+          banner.classList.add('hidden');
+          renderAll();
+        }
+      }
+
+      updateSyncUI('syncing');
       try {
         const res = await fetch(`${url}?pin=${encodeURIComponent(pin)}`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error);
         db = json;
+        saveCache();
         banner.classList.add('hidden');
-        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
+        updateSyncUI('ok');
         renderAll();
       } catch (err) {
         banner.classList.remove('hidden');
         statusEl.textContent = "Chyba: " + err.message;
-        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0";
+        updateSyncUI('error');
       }
     }
 
-    async function apiPost(payload) {
-      const { url, pin } = getConfig();
-      if (!url) {
-        if (payload.action === 'addTransaction') {
-          db.transactions.push({ ...payload, id: 'demo_' + Date.now(), month: payload.date.slice(0, 7), amount: Number(payload.amount) });
-        } else if (payload.action === 'updateTransaction') {
-          const idx = db.transactions.findIndex(t => t.id === payload.id);
-          if (idx !== -1) db.transactions[idx] = { ...payload, month: payload.date.slice(0, 7), amount: Number(payload.amount) };
-        } else if (payload.action === 'deleteTransaction') {
-          db.transactions = db.transactions.filter(t => t.id !== payload.id);
-        } else if (payload.action === 'addCategory') {
-          const startM = Number(payload.month.split('-')[1]);
-          MONTHS_2027.forEach((m, i) => {
-            if (payload.applyFuture ? (i + 1 >= startM) : (m.id === payload.month)) {
-              if (!db.categories.some(c => c.month === m.id && c.name === payload.name)) {
-                db.categories.push({ month: m.id, name: payload.name, type: payload.type, limit: Number(payload.limit) || 0 });
-              }
+    function applyLocalMutation(payload, tempId) {
+      if (payload.action === 'addTransaction') {
+        db.transactions.push({ ...payload, id: tempId, month: payload.date.slice(0, 7), amount: Number(payload.amount) });
+      } else if (payload.action === 'updateTransaction') {
+        const idx = db.transactions.findIndex(t => t.id === payload.id);
+        if (idx !== -1) db.transactions[idx] = { ...payload, month: payload.date.slice(0, 7), amount: Number(payload.amount) };
+      } else if (payload.action === 'deleteTransaction') {
+        db.transactions = db.transactions.filter(t => t.id !== payload.id);
+      } else if (payload.action === 'addCategory') {
+        const startM = Number(payload.month.split('-')[1]);
+        MONTHS_2027.forEach((m, i) => {
+          if (payload.applyFuture ? (i + 1 >= startM) : (m.id === payload.month)) {
+            if (!db.categories.some(c => c.month === m.id && c.name === payload.name)) {
+              db.categories.push({ month: m.id, name: payload.name, type: payload.type, limit: Number(payload.limit) || 0 });
             }
-          });
-        } else if (payload.action === 'deleteCategory') {
-          const startM = Number(payload.month.split('-')[1]);
-          db.categories = db.categories.filter(c => {
-            if (c.name !== payload.name) return true;
-            const cm = Number(c.month.split('-')[1]);
-            return payload.applyFuture ? !(cm >= startM) : (c.month !== payload.month);
-          });
-        } else if (payload.action === 'updateCategoryLimit') {
-          const cat = db.categories.find(c => c.month === payload.month && c.name === payload.name);
-          if (cat) cat.limit = Number(payload.limit) || 0;
-        } else if (payload.action === 'addTemplate') {
-          db.templates.push({ ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null });
-        } else if (payload.action === 'updateTemplate') {
-          const idx = db.templates.findIndex(t => t.title === payload.oldTitle);
-          if (idx !== -1) db.templates[idx] = { ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null };
-        } else if (payload.action === 'deleteTemplate') {
-          db.templates = db.templates.filter(t => t.title !== payload.title);
-        } else if (payload.action === 'addGoal') {
-          db.goals.push({ name: payload.name, target: Number(payload.target), initial: Number(payload.initial) || 0 });
-        } else if (payload.action === 'deleteGoal') {
-          db.goals = db.goals.filter(g => g.name !== payload.name);
-        }
-        renderAll();
-        return { ok: true };
+          }
+        });
+      } else if (payload.action === 'deleteCategory') {
+        const startM = Number(payload.month.split('-')[1]);
+        db.categories = db.categories.filter(c => {
+          if (c.name !== payload.name) return true;
+          const cm = Number(c.month.split('-')[1]);
+          return payload.applyFuture ? !(cm >= startM) : (c.month !== payload.month);
+        });
+      } else if (payload.action === 'updateCategoryLimit') {
+        const cat = db.categories.find(c => c.month === payload.month && c.name === payload.name);
+        if (cat) cat.limit = Number(payload.limit) || 0;
+      } else if (payload.action === 'addTemplate') {
+        db.templates.push({ ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null });
+      } else if (payload.action === 'updateTemplate') {
+        const idx = db.templates.findIndex(t => t.title === payload.oldTitle);
+        if (idx !== -1) db.templates[idx] = { ...payload, amount: Number(payload.amount), day: payload.day ? Number(payload.day) : null };
+      } else if (payload.action === 'deleteTemplate') {
+        db.templates = db.templates.filter(t => t.title !== payload.title);
+      } else if (payload.action === 'addGoal') {
+        db.goals.push({ name: payload.name, target: Number(payload.target), initial: Number(payload.initial) || 0 });
+      } else if (payload.action === 'deleteGoal') {
+        db.goals = db.goals.filter(g => g.name !== payload.name);
       }
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...payload, pin }) });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error);
-      await loadData();
-      return json;
+      saveCache();
+      renderAll();
+    }
+
+    function apiPost(payload) {
+      const { url, pin } = getConfig();
+      const tempId = 'tmp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+      // 1. Okamžitě propíše změnu do UI (0 ms)
+      applyLocalMutation(payload, tempId);
+
+      if (!url) return Promise.resolve({ ok: true });
+
+      // 2. Na pozadí pošle jediný POST požadavek bez znovustahování celého sešitu
+      pendingSaves++;
+      updateSyncUI();
+
+      return fetch(url, { method: 'POST', body: JSON.stringify({ ...payload, pin }) })
+        .then(res => res.json())
+        .then(json => {
+          if (!json.ok) throw new Error(json.error);
+          if (payload.action === 'addTransaction' && json.id) {
+            const item = db.transactions.find(t => t.id === tempId);
+            if (item) {
+              item.id = json.id;
+              saveCache();
+              renderHistory();
+            }
+          }
+          return json;
+        })
+        .catch(async (err) => {
+          await loadData();
+          alert("Nepodařilo se uložit do Google Sheetu: " + err.message);
+        })
+        .finally(() => {
+          pendingSaves = Math.max(0, pendingSaves - 1);
+          updateSyncUI('ok');
+        });
     }
 
     function renderAll() {
@@ -789,12 +860,11 @@
       document.getElementById('txDate').value = `${yr}-${String(mo).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
     }
 
-    async function submitTx(e) {
+    let fbTimer = null;
+    function submitTx(e) {
       e.preventDefault();
-      const btn = document.getElementById('txSubmitBtn');
       const fb = document.getElementById('formFeedback');
-      btn.disabled = true;
-      btn.textContent = "Ukládám...";
+      const wasEdit = !!editingId;
       const payload = {
         action: editingId ? 'updateTransaction' : 'addTransaction',
         id: editingId,
@@ -805,21 +875,19 @@
         who: txWho,
         note: document.getElementById('txNote').value.trim()
       };
-      try {
-        await apiPost(payload);
-        fb.textContent = editingId ? "✅ Záznam upraven!" : "✅ Zapsáno!";
-        fb.className = "mt-4 p-3 rounded-2xl text-sm font-bold text-center bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 block";
-        cancelEdit(true);
-      } catch (err) {
-        fb.textContent = "❌ " + err.message;
-        fb.className = "mt-4 p-3 rounded-2xl text-sm font-bold text-center bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 block";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = editingId ? "Uložit změny" : "Uložit záznam";
-      }
+      apiPost(payload);
+      fb.textContent = wasEdit ? "✅ Záznam upraven!" : "✅ Zapsáno!";
+      fb.className = "mt-4 p-3 rounded-2xl text-sm font-bold text-center bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 block";
+      cancelEdit(true);
+      clearTimeout(fbTimer);
+      fbTimer = setTimeout(() => fb.classList.add('hidden'), 2200);
     }
 
     function startEdit(id) {
+      if (String(id).startsWith('tmp_')) {
+        alert("Záznam se právě ukládá do tabulky, počkejte prosím vteřinu.");
+        return;
+      }
       const tx = db.transactions.find(t => t.id === id);
       if (!tx) return;
       editingId = id;
@@ -846,15 +914,11 @@
       if (!keepFeedback) document.getElementById('formFeedback').classList.add('hidden');
     }
 
-    async function deleteCurrentEdit() {
+    function deleteCurrentEdit() {
       if (!editingId || !confirm("Opravdu chcete tento záznam smazat?")) return;
-      try {
-        await apiPost({ action: 'deleteTransaction', id: editingId });
-        cancelEdit();
-        switchView('history');
-      } catch (err) {
-        alert("Chyba při mazání: " + err.message);
-      }
+      apiPost({ action: 'deleteTransaction', id: editingId });
+      cancelEdit();
+      switchView('history');
     }
 
     function setHistFilter(f) {
@@ -994,6 +1058,8 @@
     function saveConnection() {
       localStorage.setItem('budget27_url', document.getElementById('inputUrl').value.trim());
       localStorage.setItem('budget27_pin', document.getElementById('inputPin').value.trim());
+      localStorage.removeItem(CACHE_KEY);
+      db = { transactions: [], categories: [], goals: [], templates: [] };
       closeSettings();
       loadData();
     }
@@ -1001,6 +1067,7 @@
     function resetToDemo() {
       localStorage.removeItem('budget27_url');
       localStorage.removeItem('budget27_pin');
+      localStorage.removeItem(CACHE_KEY);
       db = buildDemoDb();
       closeSettings();
       loadData();
@@ -1024,9 +1091,9 @@
         </div>`).join('');
     }
 
-    async function addCategoryFromModal(e) {
+    function addCategoryFromModal(e) {
       e.preventDefault();
-      await apiPost({
+      apiPost({
         action: 'addCategory',
         month: currentMonth,
         name: document.getElementById('newCatName').value.trim(),
@@ -1038,13 +1105,13 @@
       document.getElementById('newCatLimit').value = '';
     }
 
-    async function updateCatLimit(name, limit) {
-      await apiPost({ action: 'updateCategoryLimit', month: currentMonth, name, limit });
+    function updateCatLimit(name, limit) {
+      apiPost({ action: 'updateCategoryLimit', month: currentMonth, name, limit });
     }
 
-    async function deleteCat(name) {
+    function deleteCat(name) {
       const applyFuture = confirm(`Smazat kategorii "${name}" i ze všech následujících měsíců?\n\nOK = tento i další měsíce\nZrušit = jen tento měsíc`);
-      await apiPost({ action: 'deleteCategory', month: currentMonth, name, applyFuture });
+      apiPost({ action: 'deleteCategory', month: currentMonth, name, applyFuture });
     }
 
     // Pravidelné šablony v modalu
@@ -1100,7 +1167,7 @@
       populateTplCategories();
     }
 
-    async function saveTemplateFromModal(e) {
+    function saveTemplateFromModal(e) {
       e.preventDefault();
       const payload = {
         action: editingTplTitle ? 'updateTemplate' : 'addTemplate',
@@ -1114,13 +1181,13 @@
         note: document.getElementById('tplNote').value.trim(),
         auto: document.getElementById('tplAuto').checked
       };
-      await apiPost(payload);
+      apiPost(payload);
       resetTplForm();
     }
 
-    async function deleteTemplate(title) {
+    function deleteTemplate(title) {
       if (confirm(`Smazat šablonu "${title}"?`)) {
-        await apiPost({ action: 'deleteTemplate', title });
+        apiPost({ action: 'deleteTemplate', title });
       }
     }
 
@@ -1133,9 +1200,9 @@
         </div>`).join('');
     }
 
-    async function addGoalFromModal(e) {
+    function addGoalFromModal(e) {
       e.preventDefault();
-      await apiPost({
+      apiPost({
         action: 'addGoal',
         name: document.getElementById('newGoalName').value.trim(),
         target: document.getElementById('newGoalTarget').value,
@@ -1146,9 +1213,9 @@
       document.getElementById('newGoalInitial').value = '';
     }
 
-    async function deleteGoal(name) {
+    function deleteGoal(name) {
       if (confirm(`Smazat cíl "${name}"?`)) {
-        await apiPost({ action: 'deleteGoal', name });
+        apiPost({ action: 'deleteGoal', name });
       }
     }
   </script>
