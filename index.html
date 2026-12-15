@@ -45,7 +45,7 @@
         <span id="syncText" class="hidden text-[10px] font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Ukládám…</span>
         <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
         <button onclick="toggleTheme()" id="themeToggleBtn" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Přepnout vzhled">🌙</button>
-        <button onclick="loadData()" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Obnovit">🔄</button>
+        <button onclick="loadData(true)" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Obnovit">🔄</button>
         <button onclick="openSettings('conn')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 text-lg" title="Nastavení">⚙️</button>
       </div>
     </header>
@@ -435,6 +435,8 @@
     let catChart = null;
     let yrChart = null;
     let pendingSaves = 0;
+    let syncEpoch = 0;
+    let lastLoadTime = 0;
 
     function getSortedMonthCats(month, type = null) {
       return db.categories
@@ -544,7 +546,21 @@
       setDateOffset(0);
       setTxWho(txWho);
       updatePersonaUI();
-      loadData();
+      loadData(true);
+
+      // Automatická synchronizace při přepnutí zpět do aplikace (bez restartu)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && getConfig().url && Date.now() - lastLoadTime > 4000) {
+          loadData(false);
+        }
+      });
+
+      // Průběžná tichá synchronizace každých 30 s, když je aplikace otevřená
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && getConfig().url && pendingSaves === 0 && Date.now() - lastLoadTime > 25000) {
+          loadData(false);
+        }
+      }, 30000);
     })();
 
     function getConfig() {
@@ -570,7 +586,7 @@
       document.getElementById('pPrBtn').className = `py-2.5 rounded-xl text-sm font-bold border ${p === 'Přítelkyně' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'}`;
     }
 
-    async function loadData() {
+    async function loadData(manual = false) {
       const { url, pin } = getConfig();
       const banner = document.getElementById('statusBanner');
       const statusEl = document.getElementById('connectionStatus');
@@ -583,6 +599,8 @@
         return;
       }
 
+      if (!manual && pendingSaves > 0) return;
+
       if (!db.transactions.length) {
         const cached = loadCache();
         if (cached) {
@@ -592,24 +610,33 @@
         }
       }
 
+      const startEpoch = syncEpoch;
+      lastLoadTime = Date.now();
       updateSyncUI('syncing');
       try {
         const res = await fetch(`${url}?pin=${encodeURIComponent(pin)}`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error);
+        if (!manual && (pendingSaves > 0 || syncEpoch !== startEpoch)) {
+          updateSyncUI('ok');
+          return;
+        }
         db = json;
         saveCache();
         banner.classList.add('hidden');
         updateSyncUI('ok');
-        renderAll();
+        renderAll(!manual);
       } catch (err) {
-        banner.classList.remove('hidden');
-        statusEl.textContent = "Chyba: " + err.message;
+        if (manual || !db.transactions.length) {
+          banner.classList.remove('hidden');
+          statusEl.textContent = "Chyba: " + err.message;
+        }
         updateSyncUI('error');
       }
     }
 
     function applyLocalMutation(payload, tempId) {
+      syncEpoch++;
       if (payload.action === 'addTransaction') {
         db.transactions.push({ ...payload, id: tempId, month: payload.date.slice(0, 7), amount: Number(payload.amount) });
       } else if (payload.action === 'updateTransaction') {
@@ -703,10 +730,11 @@
               renderHistory();
             }
           }
+          lastLoadTime = Date.now();
           return json;
         })
         .catch(async (err) => {
-          await loadData();
+          await loadData(true);
           alert("Nepodařilo se uložit do Google Sheetu: " + err.message);
         })
         .finally(() => {
@@ -715,16 +743,20 @@
         });
     }
 
-    function renderAll() {
+    function renderAll(fromBackground = false) {
       renderHome();
       renderAddFormCategories();
       renderTemplates();
       renderHistory();
       renderYear();
-      if (!document.getElementById('settingsModal').classList.contains('hidden')) {
-        renderModalCats();
-        renderModalTpls();
-        renderModalGoals();
+      const modal = document.getElementById('settingsModal');
+      if (!modal.classList.contains('hidden')) {
+        const editingModalInput = fromBackground && modal.contains(document.activeElement);
+        if (!editingModalInput) {
+          renderModalCats();
+          renderModalTpls();
+          renderModalGoals();
+        }
       }
     }
 
@@ -1116,7 +1148,7 @@
       localStorage.removeItem(CACHE_KEY);
       db = { transactions: [], categories: [], goals: [], templates: [] };
       closeSettings();
-      loadData();
+      loadData(true);
     }
 
     function resetToDemo() {
@@ -1125,7 +1157,7 @@
       localStorage.removeItem(CACHE_KEY);
       db = buildDemoDb();
       closeSettings();
-      loadData();
+      loadData(true);
     }
 
     // Kategorie v modalu (pořadí, barva, limit)
