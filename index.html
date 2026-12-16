@@ -278,7 +278,10 @@
   <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center z-50">
     <div class="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-xl max-h-[88vh] overflow-y-auto safe-pb">
       <div class="flex justify-between items-center mb-4">
-        <h2 class="text-lg font-bold">⚙️ Nastavení</h2>
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-bold">⚙️ Nastavení</h2>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">v2.5</span>
+        </div>
         <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl font-bold px-2">✕</button>
       </div>
 
@@ -534,6 +537,12 @@
       };
     }
 
+    function triggerAutoSync() {
+      if (document.visibilityState !== 'hidden' && getConfig().url && pendingSaves === 0 && Date.now() - lastLoadTime > 2000) {
+        loadData(false);
+      }
+    }
+
     (function init() {
       const sel = document.getElementById('monthSelect');
       sel.innerHTML = MONTHS_2027.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
@@ -548,19 +557,20 @@
       updatePersonaUI();
       loadData(true);
 
-      // Automatická synchronizace při přepnutí zpět do aplikace (bez restartu)
+      // Spolehlivá synchronizace na iOS i Android při návratu do apky / odemčení
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && getConfig().url && Date.now() - lastLoadTime > 4000) {
-          loadData(false);
-        }
+        if (document.visibilityState === 'visible') triggerAutoSync();
       });
+      window.addEventListener('focus', triggerAutoSync);
+      window.addEventListener('pageshow', triggerAutoSync);
+      window.addEventListener('online', triggerAutoSync);
 
-      // Průběžná tichá synchronizace každých 30 s, když je aplikace otevřená
+      // Průběžná tichá synchronizace každých 15 s, když je aplikace otevřená
       setInterval(() => {
-        if (document.visibilityState === 'visible' && getConfig().url && pendingSaves === 0 && Date.now() - lastLoadTime > 25000) {
+        if (document.visibilityState !== 'hidden' && getConfig().url && pendingSaves === 0 && Date.now() - lastLoadTime > 12000) {
           loadData(false);
         }
-      }, 30000);
+      }, 15000);
     })();
 
     function getConfig() {
@@ -614,7 +624,8 @@
       lastLoadTime = Date.now();
       updateSyncUI('syncing');
       try {
-        const res = await fetch(`${url}?pin=${encodeURIComponent(pin)}`);
+        // &_t= zabraňuje prohlížeči vrátit starou odpověď z mezipaměti
+        const res = await fetch(`${url}?pin=${encodeURIComponent(pin)}&_t=${Date.now()}`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error);
         if (!manual && (pendingSaves > 0 || syncEpoch !== startEpoch)) {
